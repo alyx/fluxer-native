@@ -288,12 +288,16 @@ impl Fluxer {
             .gap_3()
             .child(
                 div()
+                    .w_full()
+                    .h(px(32.))
+                    .flex_shrink_0()
                     .flex()
                     .items_center()
                     .gap_2()
                     .child(
                         controls::quiet_button("discovery-back", "‹ Back to communities")
                             .flex_shrink_0()
+                            .whitespace_nowrap()
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.pane = Pane::Communities;
                                 this.focus.focus(window);
@@ -302,7 +306,10 @@ impl Fluxer {
                     )
                     .child(
                         div()
+                            .flex_1()
                             .min_w_0()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
                             .text_size(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("Explore communities"),
