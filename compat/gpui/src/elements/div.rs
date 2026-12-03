@@ -2484,13 +2484,13 @@ impl Interactivity {
             if let Some(in_focus_style) = self.in_focus_style.as_ref()
                 && focus_handle.within_focused(window, cx)
             {
-                style.refine(in_focus_style);
+                style.refine_interaction(in_focus_style);
             }
 
             if let Some(focus_style) = self.focus_style.as_ref()
                 && focus_handle.is_focused(window)
             {
-                style.refine(focus_style);
+                style.refine_interaction(focus_style);
             }
         }
 
@@ -2500,13 +2500,13 @@ impl Interactivity {
                     && let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx)
                     && group_hitbox_id.is_hovered(window)
                 {
-                    style.refine(&group_hover.style);
+                    style.refine_interaction(&group_hover.style);
                 }
 
                 if let Some(hover_style) = self.hover_style.as_ref()
                     && hitbox.is_hovered(window)
                 {
-                    style.refine(hover_style);
+                    style.refine_interaction(hover_style);
                 }
             }
 
@@ -2523,14 +2523,14 @@ impl Interactivity {
                             && *state_type == drag.value.as_ref().type_id()
                             && group_hitbox_id.is_hovered(window)
                         {
-                            style.refine(&group_drag_style.style);
+                            style.refine_interaction(&group_drag_style.style);
                         }
                     }
 
                     for (state_type, build_drag_over_style) in &self.drag_over_styles {
                         if *state_type == drag.value.as_ref().type_id() && hitbox.is_hovered(window)
                         {
-                            style.refine(&build_drag_over_style(drag.value.as_ref(), window, cx));
+                            style.refine_interaction(&build_drag_over_style(drag.value.as_ref(), window, cx));
                         }
                     }
                 }
@@ -2548,13 +2548,13 @@ impl Interactivity {
             if clicked_state.group
                 && let Some(group) = self.group_active_style.as_ref()
             {
-                style.refine(&group.style)
+                style.refine_interaction(&group.style)
             }
 
             if let Some(active_style) = self.active_style.as_ref()
                 && clicked_state.element
             {
-                style.refine(active_style)
+                style.refine_interaction(active_style)
             }
         }
 

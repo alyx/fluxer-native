@@ -3094,12 +3094,14 @@ impl Fluxer {
                     .children(direct_messages.into_iter().map(|channel| {
                         let id = channel.id;
                         let muted = self.channel_notifications_muted(channel);
+                        let selected = self.state.selected_channel == Some(id) && self.selected_guild.is_none();
+                        let unread = self.state.is_unread(id) && !muted;
                         button_base(("sidebar-dm", id.0))
                             .ml_4().h(px(28.)).px_2().py_0().text_size(px(15.)).flex().items_center().gap_2()
                             .border_1().border_color(transparent_black())
                             .focus(|style| style.border_color(rgb(TEXT)))
-                            .bg(rgb(if self.state.selected_channel == Some(id) && self.selected_guild.is_none() { SELECTED } else { PANEL }))
-                            .when(self.state.is_unread(id) && !muted, |view| view.text_color(rgb(TEXT)).font_weight(FontWeight::SEMIBOLD))
+                            .bg(rgb(if selected { SELECTED } else { PANEL }))
+                            .text_color(rgb(if selected || unread { TEXT } else { MUTED }))
                             .child(div().flex_1().min_w_0().text_ellipsis().child(self.display_channel_name(channel)))
                             .when(muted, |view| view.child(controls::icon(controls::Icon::NotificationsOff, 14.).text_color(rgb(MUTED))))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -3115,7 +3117,7 @@ impl Fluxer {
                         let expanded = self.collapsed_community != Some(id);
                         div().flex().items_center().child(
                             sidebar_button(("sidebar-guild", id.0), format!("{}  {}", if expanded { "▾" } else { "▸" }, guild.name))
-                                .flex_1().min_w_0().font_weight(FontWeight::SEMIBOLD)
+                                .flex_1().min_w_0().text_color(rgb(TEXT))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.collapsed_community = expanded.then_some(id);
                                     cx.notify();
@@ -3159,6 +3161,8 @@ impl Fluxer {
                                 .into_any_element();
                         }
                         let notifications_muted = self.channel_notifications_muted(channel);
+                        let selected = self.state.selected_channel == Some(id);
+                        let unread = self.state.is_unread(id) && !notifications_muted;
                         let label = format!("{}  {}", if voice { "◉" } else { "#" }, self.display_channel_name(channel));
                         let roster = if voice {
                             self.voice_sidebar_participants(id)
@@ -3183,18 +3187,8 @@ impl Fluxer {
                                     .border_1()
                                     .border_color(transparent_black())
                                     .focus(|style| style.bg(rgb(HOVER)).border_color(rgb(TEXT)))
-                                    .bg(rgb(if self.state.selected_channel == Some(id) {
-                                        SELECTED
-                                    } else {
-                                        PANEL
-                                    }))
-                                    .when(
-                                        self.state.is_unread(id) && !notifications_muted,
-                                        |view| {
-                                            view.text_color(rgb(TEXT))
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                        },
-                                    )
+                                    .bg(rgb(if selected { SELECTED } else { PANEL }))
+                                    .text_color(rgb(if selected || unread { TEXT } else { MUTED }))
                                     .child(
                                         div().flex_1().min_w_0().text_ellipsis().child(
                                             emoji_sprites::unicode_text(&label, 14., false, cx),

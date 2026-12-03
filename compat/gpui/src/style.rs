@@ -533,6 +533,19 @@ impl Hash for HighlightStyle {
 }
 
 impl Style {
+    pub(crate) fn refine_interaction(&mut self, refinement: &StyleRefinement) {
+        if let Some(text) = &refinement.text {
+            // Interaction styles usually change only the color. Keep the element's
+            // font and line metrics so hovering cannot change how its label fits.
+            let mut merged_text = std::mem::take(&mut self.text);
+            merged_text.refine(text);
+            self.refine(refinement);
+            self.text = merged_text;
+        } else {
+            self.refine(refinement);
+        }
+    }
+
     /// Returns true if the style is visible and the background is opaque.
     pub fn has_opaque_background(&self) -> bool {
         self.background

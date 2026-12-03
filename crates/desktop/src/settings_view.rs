@@ -1422,9 +1422,7 @@ impl Fluxer {
                                         .w_full()
                                         .text_size(px(15.))
                                         .when(selected, |row| {
-                                            row.bg(rgb(SELECTED))
-                                                .text_color(rgb(TEXT))
-                                                .font_weight(FontWeight::SEMIBOLD)
+                                            row.bg(rgb(SELECTED)).text_color(rgb(TEXT))
                                         })
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.open_settings(section, window, cx);
@@ -2072,14 +2070,11 @@ A preview of your message text size.",
 }
 
 fn choice_button(id: impl Into<ElementId>, label: &'static str, selected: bool) -> Stateful<Div> {
-    quiet_button(
-        id,
-        if selected {
-            format!("✓ {label}")
-        } else {
-            label.to_owned()
-        },
-    )
-    .text_size(px(14.))
-    .when(selected, |row| row.bg(rgb(SELECTED)).text_color(rgb(TEXT)))
+    quiet_button(id, label)
+        .text_size(px(14.))
+        .when(selected, |row| {
+            row.bg(rgb(SELECTED))
+                .text_color(rgb(TEXT))
+                .border_color(rgb(ACCENT))
+        })
 }
