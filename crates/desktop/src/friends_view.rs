@@ -19,7 +19,8 @@ pub(super) struct FriendsUi {
     group_target: Option<Snowflake>,
     group_recipients: std::collections::BTreeSet<Snowflake>,
     pub status: BTreeMap<Snowflake, RelationshipMutationStatus>,
-    pub dm_status: BTreeMap<Snowflake, DirectMessageStatus>,
+    dm_status: BTreeMap<Snowflake, DirectMessageStatus>,
+    opening_dm: Option<Snowflake>,
     pub confirm: Option<(Snowflake, RelationshipAction, String)>,
     pub group_confirm: Option<(Snowflake, Snowflake, String, bool, Snowflake)>,
     focus: FocusHandle,
@@ -39,6 +40,7 @@ impl FriendsUi {
             group_recipients: std::collections::BTreeSet::new(),
             status: BTreeMap::new(),
             dm_status: BTreeMap::new(),
+            opening_dm: None,
             confirm: None,
             group_confirm: None,
             focus: cx.focus_handle(),
@@ -47,8 +49,72 @@ impl FriendsUi {
             armed: false,
         }
     }
+
+    pub fn cancel_opening_dm(&mut self) {
+        if let Some(user) = self.opening_dm.take() {
+            self.dm_status.remove(&user);
+        }
+    }
 }
 impl Fluxer {
+    fn open_friend_dm(&mut self, user: Snowflake, window: &mut Window, cx: &mut Context<Self>) {
+        if self.friends_ui.opening_dm == Some(user) {
+            return;
+        }
+        self.friends_ui.cancel_opening_dm();
+        self.cancel_edit(cx);
+        let result = self
+            .controller
+            .as_ref()
+            .ok_or_else(|| "The native client worker is unavailable".to_owned())
+            .and_then(|controller| {
+                if self.state.selected_channel.is_some() {
+                    controller.send(Command::SetDraft(
+                        self.composer.read(cx).content.to_string(),
+                    ))?;
+                }
+                controller.send(Command::OpenDm { user_id: user })
+            });
+        let status = match result {
+            Ok(()) => {
+                self.friends_ui.opening_dm = Some(user);
+                self.focus.focus(window);
+                DirectMessageStatus::Pending
+            }
+            Err(error) => DirectMessageStatus::Failed(error),
+        };
+        self.friends_ui.dm_status.insert(user, status);
+        cx.notify();
+    }
+
+    pub(super) fn friend_dm_status(
+        &mut self,
+        user: Snowflake,
+        status: &DirectMessageStatus,
+        cx: &mut Context<Self>,
+    ) {
+        if self.friends_ui.opening_dm != Some(user)
+            || matches!(status, DirectMessageStatus::Pending)
+        {
+            return;
+        }
+        self.friends_ui.opening_dm = None;
+        self.friends_ui.dm_status.insert(user, status.clone());
+        if matches!(status, DirectMessageStatus::Complete)
+            && self.pane == Pane::Friends
+            && !self.friends_ui.group_selecting
+            && let Some(channel) = self.state.selected_channel
+            && self.state.channels.get(&channel).is_some_and(|channel| {
+                channel.kind == ChannelType::Dm
+                    && channel.recipients.iter().any(|other| other.id == user)
+            })
+        {
+            self.selected_guild = None;
+            self.members_open = false;
+            self.select(channel, cx);
+        }
+    }
+
     pub(super) fn start_new_group_message(&mut self, cx: &mut Context<Self>) {
         self.friends_ui.group_target = None;
         self.friends_ui.group_selecting = true;
@@ -267,6 +333,8 @@ impl Fluxer {
     }
     pub(super) fn friends_view(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let filter = self.friends_ui.filter;
+        let compact = fluxer_core::compact_messages(&self.state.user_settings);
+        let show_avatars = !compact && !self.streaming().hide_names;
         let query = self
             .friends_ui
             .search
@@ -348,48 +416,66 @@ impl Fluxer {
                 _ => "",
             };
             let name_art = emoji_sprites::unicode_text(&name, 14., window.scale_factor() > 1., cx);
-            let name_target = self.profile_trigger(
-                div()
-                    .id(SharedString::from(format!("friend-name-{id}")))
-                    .child(name_art),
-                user,
-                None,
-                false,
-                cx,
-            );
-            let profile = div()
+            let browsing_friend = relationship.kind == 1 && !self.friends_ui.group_selecting;
+            let identity = div()
+                .id(("friend-identity", id.0))
                 .flex_1()
                 .min_w_0()
+                .h(px(if compact { 36. } else { 52. }))
+                .px_2()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap_2()
+                .when(show_avatars, |row| {
+                    row.child(div().size(px(32.)).flex_shrink_0().child(
+                        avatar_images::user_avatar(&user, self.media_endpoint.as_deref(), 32.),
+                    ))
+                })
                 .child(
                     div()
-                        .flex()
                         .flex_1()
-                        .items_center()
                         .min_w_0()
-                        .child(div().flex_1().child(name_target))
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_size(px(14.))
-                                .text_color(rgb(MUTED))
-                                .child(label),
-                        ),
-                );
-            let mut actions = div().flex().items_center().gap_1();
-            if relationship.kind == 1
-                && !matches!(
-                    self.friends_ui.dm_status.get(&id),
-                    Some(DirectMessageStatus::Pending)
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(name_art),
                 )
-            {
-                actions = actions.child(
-                    quiet_button(("friend-message", id.0), "Message").on_click(cx.listener(
-                        move |this, _, _, cx| this.command(Command::OpenDm { user_id: id }, cx),
-                    )),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(14.))
+                        .text_color(rgb(MUTED))
+                        .child(label),
                 );
+            let identity = if browsing_friend {
+                identity
+                    .rounded_md()
+                    .cursor_pointer()
+                    .focusable()
+                    .tab_stop(true)
+                    .hover(|row| row.bg(rgb(HOVER)))
+                    .focus(|row| row.bg(rgb(SELECTED)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_friend_dm(id, window, cx);
+                    }))
+            } else {
+                self.profile_trigger(identity, user.clone(), None, false, cx)
+            };
+            let mut actions = div().flex().items_center().gap_1();
+            if browsing_friend {
+                actions = actions.child(self.profile_trigger(
+                    controls::icon_button(
+                        ("friend-profile", id.0),
+                        controls::Icon::Eye,
+                        "View profile",
+                    ),
+                    user,
+                    None,
+                    false,
+                    cx,
+                ));
             }
             let already_member = self
                 .friends_ui
@@ -483,8 +569,7 @@ impl Fluxer {
             body = body.child(
                 div()
                     .border_b_1()
-                    .border_color(rgb(0x3c454d))
-                    .py_2()
+                    .border_color(rgb(BORDER))
                     .flex()
                     .flex_col()
                     .child(
@@ -492,13 +577,14 @@ impl Fluxer {
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child(profile)
+                            .child(identity)
                             .child(actions),
                     )
                     .when_some(detail, |v, detail| {
                         v.child(
                             div()
-                                .pt_1()
+                                .px_2()
+                                .pb_2()
                                 .text_size(px(12.))
                                 .text_color(rgb(0xf2b8b5))
                                 .child(detail),

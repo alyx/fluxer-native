@@ -1048,6 +1048,15 @@ impl Fluxer {
     }
 
     fn command(&mut self, command: Command, cx: &mut Context<Self>) {
+        if matches!(
+            command,
+            Command::SelectGuild { .. }
+                | Command::SelectChannel { .. }
+                | Command::OpenDm { .. }
+                | Command::CreateGroupDm { .. }
+        ) {
+            self.friends_ui.cancel_opening_dm();
+        }
         if let Some(controller) = &self.controller {
             if let Err(error) = controller.send(command) {
                 self.error = Some(error);
@@ -1232,7 +1241,7 @@ impl Fluxer {
                     cx.notify();
                 }
                 Event::DirectMessageOpen { user_id, status } => {
-                    self.friends_ui.dm_status.insert(user_id, status.clone());
+                    self.friend_dm_status(user_id, &status, cx);
                     self.profile_ui
                         .popup
                         .update(cx, |popup, cx| popup.apply_dm_status(user_id, status, cx));
@@ -1422,7 +1431,6 @@ impl Fluxer {
                         self.gif_picker.reset();
                         self.sticker_picker_open = false;
                         self.friends_ui.status.clear();
-                        self.friends_ui.dm_status.clear();
                         self.friends_ui.confirm = None;
                         self.members_open = false;
                         self.members_identity = None;
