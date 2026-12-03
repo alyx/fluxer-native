@@ -15,6 +15,7 @@ use raw_window_handle as rwh;
 use wayland_backend::client::ObjectId;
 use wayland_client::WEnum;
 use wayland_client::{Proxy, protocol::wl_surface};
+use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 use wayland_protocols::wp::viewporter::client::wp_viewport;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1;
 use wayland_protocols::xdg::shell::client::xdg_surface;
@@ -96,6 +97,7 @@ pub struct WaylandWindowState {
     frame_callback: Option<ObjectId>,
     redraw: RedrawScheduler,
     pub surface: wl_surface::WlSurface,
+    idle_inhibitor: Option<ZwpIdleInhibitorV1>,
     decoration: Option<zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1>,
     app_id: Option<String>,
     appearance: WindowAppearance,
@@ -179,6 +181,7 @@ impl WaylandWindowState {
             frame_callback: None,
             redraw: RedrawScheduler::default(),
             surface,
+            idle_inhibitor: None,
             decoration,
             app_id: None,
             blur: None,
@@ -252,6 +255,9 @@ impl Drop for WaylandWindow {
         let client = state.client.clone();
 
         state.redraw.close();
+        if let Some(inhibitor) = state.idle_inhibitor.take() {
+            inhibitor.destroy();
+        }
         state.renderer.destroy();
         if let Some(decoration) = &state.decoration {
             decoration.destroy();
@@ -1102,6 +1108,24 @@ impl PlatformWindow for WaylandWindow {
 
     fn minimize(&self) {
         self.borrow().toplevel.set_minimized();
+    }
+
+    fn set_idle_inhibited(&self, inhibited: bool) {
+        let mut state = self.borrow_mut();
+        if inhibited {
+            if state.idle_inhibitor.is_none()
+                && state.surface.is_alive()
+                && let Some(manager) = &state.globals.idle_inhibit_manager
+            {
+                state.idle_inhibitor = Some(manager.create_inhibitor(
+                    &state.surface,
+                    &state.globals.qh,
+                    (),
+                ));
+            }
+        } else if let Some(inhibitor) = state.idle_inhibitor.take() {
+            inhibitor.destroy();
+        }
     }
 
     fn hide_window(&self) -> bool {

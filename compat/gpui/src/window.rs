@@ -1710,6 +1710,12 @@ impl Window {
         self.platform_window.is_fullscreen()
     }
 
+    /// Request that automatic display idling be inhibited while this window is visible.
+    /// Unsupported platforms ignore the request.
+    pub fn set_idle_inhibited(&self, inhibited: bool) {
+        self.platform_window.set_idle_inhibited(inhibited);
+    }
+
     pub(crate) fn appearance_changed(&mut self, cx: &mut App) {
         self.appearance = self.platform_window.appearance();
 

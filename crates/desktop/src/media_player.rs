@@ -18,6 +18,7 @@ enum PlayerEvent {
     Original,
     Demo(PlayerAction),
     Preferences(PlayableKind, PlaybackPreference),
+    IdleInhibitionChanged,
 }
 
 /// Player slider value and mute state, scoped separately for audio and video.
@@ -70,6 +71,7 @@ struct MediaPlayer {
     activation_observer: Option<Subscription>,
     fixture_trace: bool,
     awaiting_prepaint: bool,
+    inhibits_idle: bool,
 }
 impl EventEmitter<PlayerEvent> for MediaPlayer {}
 
@@ -167,6 +169,7 @@ impl MediaPlayer {
             last_prepaint: std::time::Instant::now(),
             activation_observer: None,
             awaiting_prepaint: false,
+            inhibits_idle: false,
             fixture_trace: std::env::args().any(|arg| arg == "--demo-media")
                 && std::env::var("FLUXER_MEDIA_DEMO_GIF_ONLY").as_deref() == Ok("1"),
         }
@@ -176,6 +179,17 @@ impl MediaPlayer {
         self.snapshot
             .as_ref()
             .is_some_and(|snapshot| snapshot.status == FilePlaybackStatus::Playing)
+    }
+
+    fn update_idle_inhibition(&mut self, cx: &mut Context<Self>) {
+        let inhibits_idle = self.source.kind == PlayableKind::Video
+            && (self.modal || (self.enabled && self.visible))
+            && self.should_play()
+            && self.is_playing();
+        if self.inhibits_idle != inhibits_idle {
+            self.inhibits_idle = inhibits_idle;
+            cx.emit(PlayerEvent::IdleInhibitionChanged);
+        }
     }
     fn ensure_loaded(&mut self) {
         let _ = self.wake.try_send(());
@@ -435,6 +449,7 @@ impl MediaPlayer {
                 }
             }
         }
+        self.update_idle_inhibition(cx);
         if changed {
             cx.notify();
         }
@@ -584,6 +599,7 @@ impl MediaPlayer {
             }
         }
         self.apply_policy();
+        self.update_idle_inhibition(cx);
         let _ = self.wake.try_send(());
         cx.notify();
     }
@@ -617,6 +633,7 @@ impl Render for MediaPlayer {
                         player.hidden_hold = false;
                     }
                     player.apply_policy();
+                    player.update_idle_inhibition(cx);
                     cx.notify();
                 }));
         }
@@ -650,6 +667,7 @@ impl Render for MediaPlayer {
                                 player.ensure_loaded();
                             }
                             player.apply_policy();
+                            player.update_idle_inhibition(cx);
                             cx.notify();
                         }
                     });
@@ -840,6 +858,12 @@ impl PlaybackUi {
             }
         }
     }
+    pub fn has_visible_video(&self, inline_visible: bool, cx: &App) -> bool {
+        self.players.values().any(|player| {
+            let player = player.read(cx);
+            player.inhibits_idle && (inline_visible || player.modal)
+        })
+    }
     pub fn retain_timeline(&mut self, messages: &[std::sync::Arc<fluxer_core::Message>]) {
         if !self.players.is_empty() {
             self.seen.extend(
@@ -937,6 +961,7 @@ impl PlaybackUi {
                                 this.revealed_media
                                     .insert(player.read(cx).source.reveal_key.clone());
                             }
+                            PlayerEvent::IdleInhibitionChanged => {}
                         }
                         cx.notify();
                     },
@@ -970,6 +995,7 @@ impl PlaybackUi {
                     }
                 }
                 player.apply_policy();
+                player.update_idle_inhibition(cx);
                 cx.notify();
             }
         });
@@ -1011,6 +1037,7 @@ impl PlaybackUi {
             player.update(cx, |player, cx| {
                 player.modal = false;
                 player.apply_policy();
+                player.update_idle_inhibition(cx);
                 cx.notify();
             });
         }

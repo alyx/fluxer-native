@@ -3682,6 +3682,16 @@ impl Render for Fluxer {
             && self.viewer.focused.is_some()
             && !self.session_restoring
             && self.state.current_user.is_some();
+        let show_sidebar = self.navigation_visible(window);
+        let navigation_only = window.viewport_size().width < px(550.) && show_sidebar;
+        let stream_video_visible = viewer_open
+            && !navigation_only
+            && self.viewer.desired.iter().any(|identity| {
+                self.viewer.frames.contains_key(identity)
+                    && (self.viewer.layout == stream_layout::StreamLayout::Tiled
+                        || !self.viewer.filmstrip_collapsed
+                        || self.viewer.focused.as_ref() == Some(identity))
+            });
         let restore_fullscreen = self
             .viewer_fullscreen
             .should_restore(window.is_fullscreen(), viewer_open);
@@ -3788,8 +3798,6 @@ impl Render for Fluxer {
                 Pane::Settings => self.settings_shell(window, cx),
                 Pane::Screens => self.screens(cx),
             };
-            let narrow = window.viewport_size().width < px(550.);
-            let show_sidebar = self.navigation_visible(window);
             let chat_has_navigation = self.pane == Pane::Chat
                 && !(self.search_ui.open.is_some() && window.viewport_size().width < px(900.))
                 && self
@@ -3806,7 +3814,7 @@ impl Render for Fluxer {
                 .flex_1()
                 .min_h_0()
                 .when(show_sidebar, |view| view.child(self.channels(window, cx)))
-                .when(!narrow || !show_sidebar, |view| {
+                .when(!navigation_only, |view| {
                     view.child(
                         div()
                             .flex_1()
@@ -4010,6 +4018,9 @@ impl Render for Fluxer {
             .child(self.quick_switcher_overlay(window, cx))
             .child(self.invite_overlay(window, cx));
         self.playback.finish_frame(cx);
+        window.set_idle_inhibited(
+            stream_video_visible || self.playback.has_visible_video(!navigation_only, cx),
+        );
         self.schedule_history_center(window, cx);
         self.video_stats.render_built(render_started.elapsed());
         rendered

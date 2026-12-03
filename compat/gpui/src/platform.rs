@@ -499,6 +499,7 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn zoom(&self);
     fn toggle_fullscreen(&self);
     fn is_fullscreen(&self) -> bool;
+    fn set_idle_inhibited(&self, _inhibited: bool) {}
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>);
     /// A nonblocking, coalesced wake when content becomes dirty. Platforms with
     /// an independent display link can keep their normal frame scheduling.
