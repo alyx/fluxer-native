@@ -294,6 +294,7 @@ impl Fluxer {
                     ))
                     .w(px(width * transform.scale))
                     .h(px(height * transform.scale))
+                    .bg(rgb(0x14181b))
                     .flex_shrink_0()
                     .cursor(if transform.scale > 1.015 {
                         CursorStyle::OpenHand
@@ -343,7 +344,7 @@ impl Fluxer {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .text_color(rgb(MUTED))
+                                    .text_color(rgb(0xb0b9c1))
                                     .child("Loading image…")
                                     .into_any_element()
                             })
@@ -353,6 +354,7 @@ impl Fluxer {
                                     .flex()
                                     .items_center()
                                     .justify_center()
+                                    .text_color(rgb(0xe7e9ea))
                                     .child("Image unavailable")
                                     .into_any_element()
                             })
@@ -368,7 +370,7 @@ impl Fluxer {
             .inset_0()
             .occlude()
             .track_focus(&self.image_viewer.focus)
-            .bg(rgba(0x14181bee))
+            .bg(theme_alpha(BG, 238. / 255.))
             .px_4()
             .py_3()
             .flex()
@@ -472,7 +474,7 @@ impl Fluxer {
                     .h(px(44.))
                     .flex_shrink_0()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .items_center()
                     .gap_3()
@@ -489,7 +491,7 @@ impl Fluxer {
                         header.child(
                             div()
                                 .text_size(px(12.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child(format!("{} / {}", gallery.index + 1, gallery.items.len())),
                         )
                     })
@@ -617,7 +619,7 @@ impl Fluxer {
                     .child(
                         div()
                             .text_size(px(11.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(if multiple {
                                 "← → Browse · Click to zoom · Drag to pan · Esc close"
                             } else {

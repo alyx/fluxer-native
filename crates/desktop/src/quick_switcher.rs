@@ -407,7 +407,7 @@ impl Fluxer {
         };
         div().absolute().inset_0().occlude().bg(rgba(0x00000099)).flex().items_start().justify_center().pt(px((f32::from(window.viewport_size().height)*0.17).max(24.)))
             .on_mouse_down(MouseButton::Left,cx.listener(|this,_,window,cx|this.close_quick_switcher(window,cx)))
-            .child(div().id("quick-switcher-dialog").w(px(560.)).max_w(relative(0.94)).rounded_lg().bg(rgb(PANEL)).border_1().border_color(rgb(0x3c454d)).shadow_lg()
+            .child(div().id("quick-switcher-dialog").w(px(560.)).max_w(relative(0.94)).rounded_lg().bg(theme_color(PANEL)).border_1().border_color(theme_color(CONTROL_BORDER)).shadow_lg()
                 .key_context("QuickSwitcher")
                 .on_mouse_down(MouseButton::Left,|_,_,cx|cx.stop_propagation())
                 .capture_key_down(cx.listener(|this,event:&KeyDownEvent,window,cx| {
@@ -422,17 +422,17 @@ impl Fluxer {
                 .capture_key_up(cx.listener(|this,event:&KeyUpEvent,window,cx|{if event.keystroke.key=="enter"{if let Some(target)=this.quick_switcher.armed.take(){this.activate_quick_result(target,window,cx);}cx.stop_propagation();}}))
                 .on_scroll_wheel(cx.listener(|this,event:&ScrollWheelEvent,_,cx|{let count=this.quick_switcher.results.len();let delta=event.delta.pixel_delta(px(48.)).y;if count>0 && delta!=px(0.){this.quick_switcher.selected=if delta<px(0.){(this.quick_switcher.selected+1).min(count-1)}else{this.quick_switcher.selected.saturating_sub(1)};this.quick_switcher.armed=None;cx.notify();}cx.stop_propagation();}))
                 .child(div().p_3().flex().items_center().gap_2().child(icon(Icon::Search,20.)).child(div().flex_1().child(self.quick_switcher.input.clone())).child(icon_button("close-quick-switcher",Icon::Close,"Close quick switcher").on_click(cx.listener(|this,_,window,cx|this.close_quick_switcher(window,cx)))))
-                .child(div().px_4().pb_2().text_size(px(10.)).text_color(rgb(MUTED)).child(caption))
+                .child(div().px_4().pb_2().text_size(px(10.)).text_color(theme_color(MUTED)).child(caption))
                 .children(self.quick_switcher.results.iter().enumerate().skip(first).take(visible).map(|(index,row)|{
                     let target=row.target;
-                    div().id(("quick-switcher-result",index)).mx_2().px_3().h(px(48.)).flex().items_center().gap_3().rounded_md().when(index==self.quick_switcher.selected,|v|v.bg(rgb(0x334754))).hover(|v|v.bg(rgb(0x303940)))
-                        .child(match &row.kind{RowKind::User(user)=>crate::avatar_images::user_avatar(user,self.media_endpoint.as_deref(),30.),RowKind::Voice=>icon(Icon::Volume,25.).into_any_element(),RowKind::Guild=>icon(Icon::Chat,25.).into_any_element(),RowKind::Group=>icon(Icon::Chat,25.).into_any_element(),RowKind::Text=>div().w(px(25.)).text_size(px(23.)).text_color(rgb(MUTED)).child("#").into_any_element()})
-                        .child(div().flex_1().min_w_0().child(div().text_size(px(14.)).when(row.unread,|v|v.font_weight(FontWeight::SEMIBOLD)).text_ellipsis().child(row.title.clone())).child(div().text_size(px(11.)).text_color(rgb(MUTED)).text_ellipsis().child(row.subtitle.clone())))
-                        .when(row.mentions>0,|v|v.child(div().px_2().rounded_full().bg(rgb(0xb34768)).text_size(px(11.)).child(row.mentions.to_string())))
+                    div().id(("quick-switcher-result",index)).mx_2().px_3().h(px(48.)).flex().items_center().gap_3().rounded_md().when(index==self.quick_switcher.selected,|v|v.bg(theme_color(SELECTED))).hover(|v|v.bg(theme_color(HOVER)))
+                        .child(match &row.kind{RowKind::User(user)=>crate::avatar_images::user_avatar(user,self.media_endpoint.as_deref(),30.),RowKind::Voice=>icon(Icon::Volume,25.).into_any_element(),RowKind::Guild=>icon(Icon::Chat,25.).into_any_element(),RowKind::Group=>icon(Icon::Chat,25.).into_any_element(),RowKind::Text=>div().w(px(25.)).text_size(px(23.)).text_color(theme_color(MUTED)).child("#").into_any_element()})
+                        .child(div().flex_1().min_w_0().child(div().text_size(px(14.)).when(row.unread,|v|v.font_weight(FontWeight::SEMIBOLD)).text_ellipsis().child(row.title.clone())).child(div().text_size(px(11.)).text_color(theme_color(MUTED)).text_ellipsis().child(row.subtitle.clone())))
+                        .when(row.mentions>0,|v|v.child(div().px_2().rounded_full().bg(theme_color(ThemeColor::DangerBackground)).text_color(theme_color(ThemeColor::Danger)).text_size(px(11.)).child(row.mentions.to_string())))
                         .on_click(cx.listener(move|this,_,window,cx|this.activate_quick_result(target,window,cx)))
                 }))
-                .when(count==0,|v|v.child(div().p_5().text_color(rgb(MUTED)).child("No matching channels or people")))
-                .child(div().mt_2().px_4().py_3().border_t_1().border_color(rgb(0x3c454d)).text_size(px(11.)).text_color(rgb(MUTED)).child("↑ ↓ to navigate · Enter to open · Esc to close    # text   ! voice   @ people   * communities"))
+                .when(count==0,|v|v.child(div().p_5().text_color(theme_color(MUTED)).child("No matching channels or people")))
+                .child(div().mt_2().px_4().py_3().border_t_1().border_color(theme_color(CONTROL_BORDER)).text_size(px(11.)).text_color(theme_color(MUTED)).child("↑ ↓ to navigate · Enter to open · Esc to close    # text   ! voice   @ people   * communities"))
             ).into_any_element()
     }
 }

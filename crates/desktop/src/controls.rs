@@ -240,7 +240,7 @@ pub(super) fn icon(kind: Icon, size: f32) -> Svg {
         .path(kind.path())
         .size(px(size))
         .flex_shrink_0()
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
 }
 struct ControlTooltip(SharedString);
 impl Render for ControlTooltip {
@@ -251,8 +251,8 @@ impl Render for ControlTooltip {
             .max_w(px(320.))
             .whitespace_normal()
             .rounded_md()
-            .bg(rgb(RAIL))
-            .text_color(rgb(TEXT))
+            .bg(theme_color(RAIL))
+            .text_color(theme_color(TEXT))
             .text_size(px(12.))
             .child(self.0.clone())
     }
@@ -279,17 +279,17 @@ pub(super) fn icon_button(
         .justify_center()
         .rounded_md()
         .cursor_pointer()
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .border_1()
         .border_color(transparent_black())
         .focusable()
         .tab_stop(true)
-        .hover(|s| s.bg(rgb(HOVER)).text_color(rgb(TEXT)))
+        .hover(|s| s.bg(theme_color(HOVER)).text_color(theme_color(TEXT)))
         .focus(|s| {
             s.opacity(1.)
-                .bg(rgb(HOVER))
-                .text_color(rgb(TEXT))
-                .border_color(rgb(ACCENT))
+                .bg(theme_color(HOVER))
+                .text_color(theme_color(TEXT))
+                .border_color(theme_color(ThemeColor::Focus))
         })
         .tooltip(move |_, cx| cx.new(|_| ControlTooltip(label.clone())).into())
         .child(icon(kind, 18.))
@@ -304,18 +304,18 @@ pub(super) fn quiet_button(
         .py_1()
         .rounded_md()
         .text_size(px(12.))
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .cursor_pointer()
         .border_1()
         .border_color(transparent_black())
         .focusable()
         .tab_stop(true)
-        .hover(|s| s.bg(rgb(HOVER)).text_color(rgb(TEXT)))
+        .hover(|s| s.bg(theme_color(HOVER)).text_color(theme_color(TEXT)))
         .focus(|s| {
             s.opacity(1.)
-                .bg(rgb(HOVER))
-                .text_color(rgb(TEXT))
-                .border_color(rgb(ACCENT))
+                .bg(theme_color(HOVER))
+                .text_color(theme_color(TEXT))
+                .border_color(theme_color(ThemeColor::Focus))
         })
         .child(label.into())
 }
@@ -370,15 +370,20 @@ pub(super) fn toggle(
         .items_center()
         .when(enabled, |s| s.justify_end())
         .rounded_full()
-        .bg(rgb(if enabled { ACCENT_FILL } else { SURFACE }))
+        .bg(theme_color(if enabled { ACCENT_FILL } else { SURFACE }))
         .cursor_pointer()
         .border_1()
-        .border_color(rgb(CONTROL_BORDER))
+        .border_color(theme_color(CONTROL_BORDER))
         .focusable()
         .tab_stop(true)
-        .focus(|s| s.border_color(rgb(ACCENT)))
+        .focus(|s| s.border_color(theme_color(ThemeColor::Focus)))
         .tooltip(move |_, cx| cx.new(|_| ControlTooltip(label.clone())).into())
-        .child(div().size(px(16.)).rounded_full().bg(rgb(TEXT)))
+        .child(
+            div()
+                .size(px(16.))
+                .rounded_full()
+                .bg(theme_color(if enabled { ACCENT_INK } else { TEXT })),
+        )
 }
 #[derive(Clone)]
 struct SliderDrag(ElementId);
@@ -445,7 +450,7 @@ pub(super) fn slider(
         .focusable()
         .tab_stop(true)
         .rounded_md()
-        .focus(|s| s.border_color(rgb(ACCENT)))
+        .focus(|s| s.border_color(theme_color(ThemeColor::Focus)))
         .tooltip(move |_, cx| cx.new(|_| ControlTooltip(label.clone())).into())
         .child(
             canvas(move |b, _, _| paint_bounds.set(b), |_, _, _, _| {})
@@ -460,13 +465,13 @@ pub(super) fn slider(
                 .top(px(12.))
                 .h(px(4.))
                 .rounded_full()
-                .bg(rgb(CONTROL_BORDER))
+                .bg(theme_color(CONTROL_BORDER))
                 .child(
                     div()
                         .h_full()
                         .w(relative(fraction))
                         .rounded_full()
-                        .bg(rgb(ACCENT)),
+                        .bg(theme_color(ACCENT)),
                 ),
         )
         .child(
@@ -477,7 +482,7 @@ pub(super) fn slider(
                 .top(px(8.))
                 .size(px(12.))
                 .rounded_full()
-                .bg(rgb(TEXT)),
+                .bg(theme_color(TEXT)),
         )
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             click_change(&at_position(event.position.x, bounds.get()), window, cx);

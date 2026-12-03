@@ -69,11 +69,11 @@ pub(super) fn target_at(
 fn alert_color(kind: fluxer_markdown_parser::ast::AlertType) -> u32 {
     use fluxer_markdown_parser::ast::AlertType;
     match kind {
-        AlertType::Note => 0x5b9cf6,
-        AlertType::Tip => 0x55b985,
-        AlertType::Important => 0xad81ef,
-        AlertType::Warning => 0xe5b658,
-        AlertType::Caution => 0xe26767,
+        AlertType::Note => theme_value(ThemeColor::Accent),
+        AlertType::Tip => theme_value(ThemeColor::Success),
+        AlertType::Important => theme_value(ThemeColor::Accent),
+        AlertType::Warning => theme_value(ThemeColor::Warning),
+        AlertType::Caution => theme_value(ThemeColor::Danger),
     }
 }
 pub(super) fn runs(
@@ -85,7 +85,7 @@ pub(super) fn runs(
         return vec![TextRun {
             len: document.text.len(),
             color: rgba(0x00000000).into(),
-            background_color: Some(rgb(0x34313b).into()),
+            background_color: Some(theme_color(ThemeColor::Selected).into()),
             ..base.clone()
         }];
     }
@@ -106,10 +106,11 @@ pub(super) fn runs(
             }
             if span.style.code {
                 run.font.family = "Fluxer Mono".into();
-                run.background_color = Some(rgb(0x25222b).into());
+                run.color = theme_color(ThemeColor::CodeText).into();
+                run.background_color = Some(theme_color(ThemeColor::CodeBackground).into());
             }
             if span.style.subtext || span.style.quote_depth > 0 {
-                run.color = rgb(MUTED).into();
+                run.color = theme_color(MUTED).into();
             }
             if let Some(kind) = document.blocks.iter().find_map(|block| {
                 if block.range.start == span.range.start
@@ -122,9 +123,9 @@ pub(super) fn runs(
                 run.color = rgb(alert_color(kind)).into();
             }
             if let Some(target) = &span.target {
-                run.color = rgb(ACCENT).into();
+                run.color = theme_color(ACCENT).into();
                 if !matches!(target, MessageTarget::Link(_)) {
-                    run.background_color = Some(rgba((ACCENT << 8) | 0x20).into());
+                    run.background_color = Some(theme_alpha(ACCENT, 0.125).into());
                 }
             }
             if span.style.underline || matches!(span.target, Some(MessageTarget::Link(_))) {
@@ -142,7 +143,7 @@ pub(super) fn runs(
             }
             if concealed(span, revealed) {
                 run.color = rgba(0x00000000).into();
-                run.background_color = Some(rgb(0x34313b).into());
+                run.background_color = Some(theme_color(ThemeColor::Selected).into());
                 run.underline = None;
                 run.strikethrough = None;
             }
@@ -891,9 +892,9 @@ pub(super) fn code_controls(
             .flex()
             .items_center()
             .justify_between()
-            .bg(rgb(0x25222b))
+            .bg(theme_color(ThemeColor::CodeBackground))
             .text_size(px(11.))
-            .text_color(rgb(MUTED))
+            .text_color(theme_color(ThemeColor::CodeText))
             .child(label)
             .child(
                 div()
@@ -902,7 +903,11 @@ pub(super) fn code_controls(
                     .cursor_pointer()
                     .focusable()
                     .tab_stop(true)
-                    .focus(|style| style.bg(rgb(SELECTED)).text_color(rgb(0xffffff)))
+                    .focus(|style| {
+                        style
+                            .bg(theme_color(SELECTED))
+                            .text_color(theme_color(ThemeColor::Text))
+                    })
                     .on_key_down(move |event, _, cx| {
                         if matches!(event.keystroke.key.as_str(), "enter" | "space") {
                             // GPUI dispatches the click on key-up; block parent
@@ -910,8 +915,8 @@ pub(super) fn code_controls(
                             cx.stop_propagation();
                         }
                     })
-                    .text_color(rgb(0xc8c2d4))
-                    .hover(|style| style.text_color(rgb(0xffffff)))
+                    .text_color(theme_color(ThemeColor::CodeText))
+                    .hover(|style| style.text_color(theme_color(ThemeColor::CodeText)))
                     .on_click(move |_, _, cx| {
                         click_owner
                             .update(cx, |input, cx| input.copy_code(click_range.clone(), cx));
@@ -958,11 +963,11 @@ pub(super) fn backgrounds(
             };
         quads.push(fill(
             Bounds::new(point(bounds.left(), y), size(table.viewport, px(4.))),
-            rgb(0x24212a),
+            theme_color(ThemeColor::Surface),
         ));
         quads.push(fill(
             Bounds::new(point(x, y), size(thumb, px(4.))),
-            rgb(0x777080),
+            theme_color(ThemeColor::Muted),
         ));
     }
     for cell in &layout.table_cells {
@@ -973,27 +978,27 @@ pub(super) fn backgrounds(
             continue;
         }
         let color = if cell.header {
-            0x302c38
+            ThemeColor::Selected
         } else if cell.row % 2 == 0 {
-            0x25232b
+            ThemeColor::Panel
         } else {
-            0x292630
+            ThemeColor::Surface
         };
         quads.push(fill(
             Bounds::new(point(left, top), size(right - left, cell.height)),
-            rgb(color),
+            theme_color(color),
         ));
         quads.push(fill(
             Bounds::new(
                 point(left, top + cell.height - px(1.)),
                 size(right - left, px(1.)),
             ),
-            rgb(BORDER),
+            theme_color(BORDER),
         ));
         if cell.x >= px(0.) {
             quads.push(fill(
                 Bounds::new(point(left, top), size(px(1.), cell.height)),
-                rgb(BORDER),
+                theme_color(BORDER),
             ));
         }
     }
@@ -1010,7 +1015,7 @@ pub(super) fn backgrounds(
                             point(bounds.left(), y),
                             size(bounds.size.width, line.height),
                         ),
-                        rgb(0x25222b),
+                        theme_color(ThemeColor::CodeBackground),
                     )),
                     MessageBlockKind::Alert { kind } => {
                         quads.push(fill(
@@ -1025,7 +1030,7 @@ pub(super) fn backgrounds(
                                     point(bounds.left() + px(level as f32 * 10.), y),
                                     size(px(2.), line.height),
                                 ),
-                                rgb(0x645f70),
+                                theme_color(ThemeColor::Muted),
                             ));
                         }
                     }
@@ -1043,7 +1048,7 @@ fn emoji_fallback() -> AnyElement {
         .items_center()
         .justify_center()
         .text_size(px(10.))
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .child("◇")
         .into_any_element()
 }
@@ -1572,9 +1577,9 @@ impl gpui::Render for TimestampTooltip {
             .py_1()
             .rounded_md()
             .max_w(px(480.))
-            .bg(rgb(0x15121c))
+            .bg(theme_color(ThemeColor::Panel))
             .text_size(px(12.))
-            .text_color(rgb(TEXT))
+            .text_color(theme_color(TEXT))
             .child(self.0.clone())
     }
 }

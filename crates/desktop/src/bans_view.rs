@@ -221,14 +221,16 @@ impl Fluxer {
                     .px_2()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
-                    .when(index == self.bans_ui.selected, |row| row.bg(rgb(SELECTED)))
-                    .hover(|row| row.bg(rgb(HOVER)))
+                    .border_color(theme_color(BORDER))
+                    .when(index == self.bans_ui.selected, |row| {
+                        row.bg(theme_color(SELECTED))
+                    })
+                    .hover(|row| row.bg(theme_color(HOVER)))
                     .cursor_pointer()
                     .child(self.streaming().name(&name).into_owned())
                     .child(
                         div()
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(format!("{reason} · {expires}")),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -257,7 +259,7 @@ impl Fluxer {
             .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .flex()
             .flex_col()
             .gap_3()
@@ -267,7 +269,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .text_size(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(if self.bans_ui.confirm {
@@ -290,7 +292,11 @@ impl Fluxer {
                 .child(list);
         }
         if let Some(error) = &self.bans_ui.error {
-            panel = panel.child(div().text_color(rgb(0xe15059)).child(error.clone()));
+            panel = panel.child(
+                div()
+                    .text_color(theme_color(ThemeColor::Danger))
+                    .child(error.clone()),
+            );
             if !self.bans_ui.pending {
                 panel = panel.child("Press Enter to retry, or Escape to close.");
             }
@@ -323,7 +329,8 @@ impl Fluxer {
                         "Revoke ban"
                     },
                 )
-                .bg(rgb(0xc43b45))
+                .bg(theme_color(ThemeColor::DangerBackground))
+                .text_color(theme_color(ThemeColor::Danger))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.bans_ui.confirm {
                         this.unban_selected(cx);

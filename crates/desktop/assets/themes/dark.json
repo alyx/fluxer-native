@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "dark",
+  "name": "Dark",
+  "colors": {
+    "background": "#1c2024",
+    "panel": "#242a2f",
+    "rail": "#191d21",
+    "surface": "#2b3238",
+    "border": "#3c454d",
+    "control_border": "#7c8994",
+    "hover": "#303940",
+    "selected": "#334754",
+    "accent": "#9cc9f3",
+    "accent_fill": "#315775",
+    "accent_ink": "#e7e9ea",
+    "text": "#e7e9ea",
+    "muted": "#b0b9c1",
+    "danger": "#f4a6ae",
+    "danger_background": "#56303a",
+    "warning": "#f2cf88",
+    "warning_background": "#4c3b22",
+    "success": "#80dbb0",
+    "success_background": "#253d34",
+    "mention_background": "#37304f",
+    "mention_border": "#bcb9ff",
+    "code_background": "#14181b",
+    "code_text": "#e7e9ea",
+    "focus": "#9cc9f3"
+  }
+}

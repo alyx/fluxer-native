@@ -121,6 +121,20 @@ Chat images open in an in-app viewer. Use Left/Right to browse the message's
 images, and Escape or the backdrop to close. **Open original** is available
 explicitly and follows the normal external-link warning policy.
 
+## Themes
+
+Dark and Coal come bundled. Open **Settings → Appearance → Import theme…** to
+install [Light](examples/themes/light.json), [Blurple](examples/themes/blurple.json),
+or another JSON theme. Choose the imported theme in Appearance to apply it. The
+installed theme and your selection are stored on this device.
+
+To share a custom theme, copy one of the examples and give it a unique `id` and
+display `name`. Use `schema_version` 1 and set `extends` to `dark` or `coal`.
+The `colors` object accepts `#RRGGBB` values and inherits omitted colors from
+the base theme. The [Dark palette](crates/desktop/assets/themes/dark.json) lists
+every available color. Importing a revised file with the same ID updates that
+theme.
+
 ## Linux desktop launcher and tray
 
 Install Native's launcher and taskbar icon for the current user after building:

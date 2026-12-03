@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::{
-    ACCENT, BG, Fluxer, MUTED, PANEL, Pane, TEXT, TextInput, button,
+    ACCENT, BG, Fluxer, MUTED, PANEL, Pane, TEXT, TextInput, ThemeColor, button,
     controls::{composer_popover, quiet_button, tooltip},
-    media_animation, muted,
+    media_animation, muted, theme_color,
     visible_image::VisibleImage,
 };
 use fluxer_client::{Command, GifFeed, GifResults, GifShare};
@@ -214,8 +214,8 @@ impl Fluxer {
             .overflow_hidden()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(0x3c454d))
-            .bg(rgb(PANEL))
+            .border_color(theme_color(ThemeColor::Border))
+            .bg(theme_color(PANEL))
             .shadow_lg()
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
                 // Let the GIF button handle its own toggle on click.
@@ -369,11 +369,11 @@ impl Fluxer {
                         .size(px(96.))
                         .overflow_hidden()
                         .rounded_md()
-                        .bg(rgb(BG))
+                        .bg(theme_color(BG))
                         .border_1()
                         .border_color(transparent_black())
-                        .hover(|view| view.border_color(rgb(0x60717e)))
-                        .focus(|view| view.border_color(rgb(ACCENT)))
+                        .hover(|view| view.border_color(theme_color(ThemeColor::ControlBorder)))
+                        .focus(|view| view.border_color(theme_color(ACCENT)))
                         .when_some(preview, |view, source| {
                             view.child(
                                 VisibleImage::new(
@@ -435,7 +435,7 @@ impl Fluxer {
                     div()
                         .px_1()
                         .text_size(px(11.))
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child(format!("Powered by {}", results.provider.display_name)),
                 )
             })
@@ -538,11 +538,11 @@ impl Fluxer {
                     .flex_col()
                     .overflow_hidden()
                     .rounded_md()
-                    .bg(rgb(BG))
+                    .bg(theme_color(BG))
                     .border_1()
                     .border_color(transparent_black())
-                    .hover(|view| view.border_color(rgb(0x60717e)))
-                    .focus(|view| view.border_color(rgb(ACCENT)))
+                    .hover(|view| view.border_color(theme_color(ThemeColor::ControlBorder)))
+                    .focus(|view| view.border_color(theme_color(ACCENT)))
                     .child(
                         div()
                             .h(px(75.))
@@ -582,7 +582,8 @@ impl Fluxer {
 
 fn gif_tab(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
     quiet_button(id, label).when(selected, |view| {
-        view.bg(rgb(0x334754)).text_color(rgb(TEXT))
+        view.bg(theme_color(ThemeColor::Selected))
+            .text_color(theme_color(TEXT))
     })
 }
 
@@ -603,10 +604,13 @@ fn gif_browse_tile(
         .overflow_hidden()
         .rounded_md()
         .border_1()
-        .border_color(rgb(0x3c454d))
-        .bg(rgb(0x2b3238))
-        .hover(|view| view.bg(rgb(0x303940)).border_color(rgb(0x9cc9f3)))
-        .focus(|view| view.border_color(rgb(ACCENT)))
+        .border_color(theme_color(ThemeColor::Border))
+        .bg(theme_color(ThemeColor::Surface))
+        .hover(|view| {
+            view.bg(theme_color(ThemeColor::Hover))
+                .border_color(theme_color(ThemeColor::Accent))
+        })
+        .focus(|view| view.border_color(theme_color(ACCENT)))
         .focusable()
         .tab_stop(true)
         .cursor_pointer()
@@ -637,7 +641,11 @@ fn gif_browse_tile(
                 .py_1()
                 .text_size(px(13.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(TEXT))
+                .text_color(if has_preview {
+                    rgb(0xe7e9ea)
+                } else {
+                    theme_color(TEXT)
+                })
                 .child(div().truncate().child(title.into())),
         )
 }
@@ -663,12 +671,16 @@ fn gif_favorite_button(
         .border_1()
         .border_color(rgb(0x3c454d))
         .text_size(px(16.))
-        .text_color(rgb(if is_favorite { 0xffce72 } else { TEXT }))
+        .text_color(if is_favorite {
+            rgb(0xffce72)
+        } else {
+            rgb(0xe7e9ea)
+        })
         .cursor_pointer()
         .focusable()
         .tab_stop(true)
         .hover(|view| view.bg(rgb(0x303940)))
-        .focus(|view| view.border_color(rgb(ACCENT)))
+        .focus(|view| view.border_color(rgb(0xe7e9ea)))
         .child(
             div()
                 .id(("gif-favorite-tooltip", usize::from(is_favorite)))

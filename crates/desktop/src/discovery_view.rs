@@ -261,7 +261,7 @@ impl Fluxer {
                 div()
                     .py_3()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -269,7 +269,7 @@ impl Fluxer {
                     .child(description)
                     .child(
                         div()
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(format!("{members} members · {online} online")),
                     )
                     .child(actions),

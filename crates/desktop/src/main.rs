@@ -83,6 +83,7 @@ mod stream_grid;
 mod stream_layout;
 mod stream_view;
 mod streamer_mode;
+mod theme;
 mod thread_view;
 mod timeline;
 mod video_perf;
@@ -152,19 +153,15 @@ actions!(
     ]
 );
 
-const BG: u32 = 0x1c2024;
-const PANEL: u32 = 0x242a2f;
-const RAIL: u32 = 0x191d21;
-const SURFACE: u32 = 0x2b3238;
-const BORDER: u32 = 0x3c454d;
-const CONTROL_BORDER: u32 = 0x7c8994;
-const HOVER: u32 = 0x303940;
-const SELECTED: u32 = 0x334754;
-const ACCENT: u32 = 0x9cc9f3;
-const ACCENT_FILL: u32 = 0x315775;
-const ACCENT_INK: u32 = 0xe7e9ea;
-const TEXT: u32 = 0xe7e9ea;
-const MUTED: u32 = 0xb0b9c1;
+use theme::{
+    ThemeColor,
+    ThemeColor::{
+        Accent as ACCENT, AccentFill as ACCENT_FILL, AccentInk as ACCENT_INK, Background as BG,
+        Border as BORDER, ControlBorder as CONTROL_BORDER, Hover as HOVER, Muted as MUTED,
+        Panel as PANEL, Rail as RAIL, Selected as SELECTED, Surface as SURFACE, Text as TEXT,
+    },
+    theme_alpha, theme_color, theme_value,
+};
 const UI_FONT: &str = "Source Sans 3";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -207,15 +204,15 @@ fn button_base(id: impl Into<ElementId>) -> Stateful<Div> {
         .px_3()
         .py_2()
         .rounded_md()
-        .bg(rgb(SURFACE))
+        .bg(theme_color(SURFACE))
         .border_1()
-        .border_color(rgb(BORDER))
+        .border_color(theme_color(BORDER))
         .cursor_pointer()
         .focusable()
         .tab_stop(true)
         .text_size(px(14.))
-        .hover(|style| style.bg(rgb(HOVER)))
-        .focus(|style| style.border_color(rgb(ACCENT)))
+        .hover(|style| style.bg(theme_color(HOVER)).text_color(theme_color(TEXT)))
+        .focus(|style| style.border_color(theme_color(ThemeColor::Focus)))
 }
 fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     button_base(id).child(label.into())
@@ -224,8 +221,8 @@ fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<
 fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     button(id, label)
         .bg(transparent_black())
-        .text_color(rgb(ACCENT))
-        .border_color(rgb(ACCENT))
+        .text_color(theme_color(ACCENT))
+        .border_color(theme_color(ACCENT))
 }
 
 fn auth_field(label: &'static str, input: Entity<TextInput>) -> Div {
@@ -241,7 +238,7 @@ fn auth_field(label: &'static str, input: Entity<TextInput>) -> Div {
 fn auth_link(id: &'static str, label: &'static str) -> Stateful<Div> {
     controls::quiet_button(id, label)
         .px_0()
-        .text_color(rgb(ACCENT))
+        .text_color(theme_color(ACCENT))
         .text_size(px(15.))
 }
 
@@ -268,9 +265,13 @@ fn voice_avatar(name: &str, user: Snowflake, speaking: bool, size: f32) -> AnyEl
         .flex_shrink_0()
         .rounded_full()
         .border_2()
-        .border_color(if speaking { rgb(0x4fc58a) } else { rgb(PANEL) })
+        .border_color(theme_color(if speaking {
+            ThemeColor::Success
+        } else {
+            PANEL
+        }))
         .bg(rgb(palette[(user.0 % palette.len() as u64) as usize]))
-        .text_color(rgb(TEXT))
+        .text_color(rgb(0xffffff))
         .text_size(px(if size < 30. { 10. } else { 20. }))
         .font_weight(FontWeight::SEMIBOLD)
         .flex()
@@ -286,13 +287,13 @@ fn voice_avatar(name: &str, user: Snowflake, speaking: bool, size: f32) -> AnyEl
 fn voice_badges(participant: &VoiceParticipant, compact: bool) -> AnyElement {
     let muted = participant.self_mute || participant.mute || participant.suppress;
     let deafened = participant.self_deaf || participant.deaf;
-    let badge = |label: &'static str, color: u32| {
+    let badge = |label: &'static str, color: ThemeColor| {
         div()
             .px_1()
             .rounded_sm()
             .text_size(px(if compact { 9. } else { 10. }))
-            .text_color(rgb(color))
-            .bg(rgb(SURFACE))
+            .text_color(theme_color(color))
+            .bg(theme_color(SURFACE))
             .child(label)
     };
     div()
@@ -313,7 +314,7 @@ fn voice_badges(participant: &VoiceParticipant, compact: bool) -> AnyElement {
                     "Muted"
                 },
                 if participant.mute || participant.suppress {
-                    0xe8919e
+                    ThemeColor::Danger
                 } else {
                     MUTED
                 },
@@ -326,28 +327,32 @@ fn voice_badges(participant: &VoiceParticipant, compact: bool) -> AnyElement {
                 } else {
                     "Deaf"
                 },
-                if participant.deaf { 0xe8919e } else { MUTED },
+                if participant.deaf {
+                    ThemeColor::Danger
+                } else {
+                    MUTED
+                },
             ))
         })
         .when(participant.self_video, |view| {
-            view.child(badge(if compact { "Cam" } else { "Camera" }, 0xb5a8ee))
+            view.child(badge(if compact { "Cam" } else { "Camera" }, ACCENT))
         })
         .when(participant.self_stream, |view| {
-            view.child(badge("LIVE", 0x66d4a0))
+            view.child(badge("LIVE", ThemeColor::Success))
         })
         .into_any_element()
 }
 
 fn heading(text: impl Into<SharedString>) -> Div {
     div()
-        .text_color(rgb(TEXT))
+        .text_color(theme_color(TEXT))
         .text_size(px(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
 }
 fn muted(text: impl Into<SharedString>) -> Div {
     div()
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .text_size(px(12.))
         .child(text.into())
 }
@@ -430,6 +435,7 @@ struct Fluxer {
     session_revocation_secret: Entity<TextInput>,
     interface: native_preferences::NativePreferences,
     settings_return: Pane,
+    theme_import: settings_view::ThemeImport,
     settings_logout: bool,
     selected_guild: Option<Snowflake>,
     collapsed_community: Option<Snowflake>,
@@ -635,6 +641,7 @@ impl Fluxer {
             }),
             interface: native_preferences::NativePreferences::new(demo),
             settings_return: Pane::Chat,
+            theme_import: settings_view::ThemeImport::default(),
             settings_logout: false,
             selected_guild: None,
             collapsed_community: None,
@@ -2572,7 +2579,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .text_size(px(22.))
                     .font_weight(FontWeight::BOLD)
                     .child("Fluxer"),
@@ -2670,9 +2677,9 @@ impl Fluxer {
                         .px_3()
                         .py_2()
                         .rounded_md()
-                        .bg(rgb(PANEL))
+                        .bg(theme_color(PANEL))
                         .border_1()
-                        .border_color(rgb(BORDER))
+                        .border_color(theme_color(BORDER))
                         .child(
                             div()
                                 .font_family("Fluxer Mono")
@@ -2874,9 +2881,9 @@ impl Fluxer {
             .w(if window.viewport_size().width < px(550.) { window.viewport_size().width } else { px(214.) })
             .flex_shrink_0()
             .h_full()
-            .bg(rgb(self.interface.base_theme().panel()))
+            .bg(theme_color(PANEL))
             .border_r_1()
-            .border_color(rgb(BORDER))
+            .border_color(theme_color(BORDER))
             .flex()
             .flex_col()
             .child(
@@ -2887,7 +2894,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .when(window.viewport_size().width < px(550.), |view| view.child(
                         controls::icon_button("close-navigation", controls::Icon::Back, "Close conversations")
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -3126,8 +3133,8 @@ impl Fluxer {
                         .flex_shrink_0()
                         .justify_between()
                         .when(has_unread_dms, |button| {
-                            button.text_color(rgb(TEXT))
-                                .child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(rgb(ACCENT)))
+                            button.text_color(theme_color(TEXT))
+                                .child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(theme_color(ACCENT)))
                                 .tooltip(controls::tooltip("Unread direct messages"))
                         })
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -3145,11 +3152,11 @@ impl Fluxer {
                             .flex_shrink_0()
                             .ml_4().h(px(28.)).px_2().py_0().text_size(px(15.)).flex().items_center().gap_2()
                             .border_1().border_color(transparent_black())
-                            .focus(|style| style.border_color(rgb(TEXT)))
-                            .bg(rgb(if selected { SELECTED } else { PANEL }))
-                            .text_color(rgb(if selected || unread { TEXT } else { MUTED }))
+                            .focus(|style| style.border_color(theme_color(ThemeColor::Focus)))
+                            .bg(theme_color(if selected { SELECTED } else { PANEL }))
+                            .text_color(theme_color(if selected || unread { TEXT } else { MUTED }))
                             .child(div().flex_1().min_w_0().text_ellipsis().child(self.display_channel_name(channel)))
-                            .when(muted, |view| view.child(controls::icon(controls::Icon::NotificationsOff, 14.).text_color(rgb(MUTED))))
+                            .when(muted, |view| view.child(controls::icon(controls::Icon::NotificationsOff, 14.).text_color(theme_color(MUTED))))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.selected_guild = None;
                                 this.select(id, cx);
@@ -3226,9 +3233,9 @@ impl Fluxer {
                                     .gap_2()
                                     .border_1()
                                     .border_color(transparent_black())
-                                    .focus(|style| style.bg(rgb(HOVER)).border_color(rgb(TEXT)))
-                                    .bg(rgb(if selected { SELECTED } else { PANEL }))
-                                    .text_color(rgb(if selected || unread { TEXT } else { MUTED }))
+                                    .focus(|style| style.bg(theme_color(HOVER)).border_color(theme_color(ThemeColor::Focus)))
+                                    .bg(theme_color(if selected { SELECTED } else { PANEL }))
+                                    .text_color(theme_color(if selected || unread { TEXT } else { MUTED }))
                                     .child(
                                         div().flex_1().min_w_0().text_ellipsis().child(
                                             emoji_sprites::unicode_text(&label, 14., false, cx),
@@ -3237,7 +3244,7 @@ impl Fluxer {
                                     .when(notifications_muted, |view| {
                                         view.child(
                                             controls::icon(controls::Icon::NotificationsOff, 14.)
-                                                .text_color(rgb(MUTED)),
+                                                .text_color(theme_color(MUTED)),
                                         )
                                     })
                                     .when(voice, |view| {
@@ -3246,8 +3253,8 @@ impl Fluxer {
                                                 .px_1()
                                                 .rounded_md()
                                                 .text_size(px(11.))
-                                                .bg(rgb(SURFACE))
-                                                .text_color(rgb(MUTED))
+                                                .bg(theme_color(SURFACE))
+                                                .text_color(theme_color(MUTED))
                                                 .child(count.to_string()),
                                         )
                                     })
@@ -3287,7 +3294,7 @@ impl Fluxer {
                                             .px_2()
                                             .py_1()
                                             .rounded_md()
-                                            .bg(rgb(if speaking { 0x302e3d } else { PANEL }))
+                                            .bg(theme_color(if speaking { ThemeColor::SuccessBackground } else { PANEL }))
                                             .child(
                                                 self.profile_trigger(
                                                     div()
@@ -3329,16 +3336,14 @@ impl Fluxer {
                                                                 .max_w_full()
                                                                 .text_ellipsis()
                                                                 .text_size(px(12.))
-                                                                .text_color(rgb(
-                                                                    if speaking
+                                                                .text_color(theme_color(if speaking
                                                                         || participant
                                                                             .is_current_user
                                                                     {
                                                                         TEXT
                                                                     } else {
                                                                         MUTED
-                                                                    },
-                                                                ))
+                                                                    }))
                                                                 .child(
                                                                     emoji_sprites::unicode_text(
                                                                         &self.streaming().name(&participant.display_name),
@@ -3360,7 +3365,7 @@ impl Fluxer {
                                                         view.child(
                                                             div()
                                                                 .text_size(px(12.))
-                                                                .text_color(rgb(MUTED))
+                                                                .text_color(theme_color(MUTED))
                                                                 .child(" (you)"),
                                                         )
                                                     }),
@@ -3369,7 +3374,7 @@ impl Fluxer {
                                                 view.child(
                                                     div()
                                                         .text_size(px(10.))
-                                                        .text_color(rgb(MUTED))
+                                                        .text_color(theme_color(MUTED))
                                                         .child(format!(
                                                             "×{}",
                                                             participant.connection_count
@@ -3514,7 +3519,7 @@ impl Fluxer {
         let destinations = self.forward_destinations(cx);
         div()
             .p_3()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .flex()
             .flex_col()
             .gap_2()
@@ -3571,7 +3576,9 @@ impl Fluxer {
                                     ("forward-destination", destination.0),
                                     format!("{community}{}", self.display_channel_name(channel)),
                                 )
-                                .when(index == self.forward_index, |view| view.bg(rgb(SELECTED)))
+                                .when(index == self.forward_index, |view| {
+                                    view.bg(theme_color(SELECTED))
+                                })
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         this.pick_forward(destination, cx);
@@ -3802,7 +3809,7 @@ impl Render for Fluxer {
                 })
             })
             .collect();
-        let rendered = div().size_full().flex().flex_col().bg(rgb(self.interface.base_theme().background())).text_color(rgb(TEXT)).font_family(UI_FONT).text_size(px(15.))
+        let rendered = div().size_full().flex().flex_col().bg(theme_color(BG)).text_color(theme_color(TEXT)).font_family(UI_FONT).text_size(px(15.))
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.roles_ui.guild.is_some() {
@@ -3915,19 +3922,19 @@ impl Render for Fluxer {
                 if event.keystroke.key=="enter" {this.composer.update(cx,|input,_|input.completion_enter_guard=false); }
                 if event.keystroke.key=="f8" {this.command(Command::SetPushToTalkPressed(false),cx);}
             }))
-            .when(self.demo,|v|v.child(div().px_4().py_1().bg(rgb(0x4c3b22)).text_size(px(12.)).child(if self.avatar_demo_endpoint.is_some() { "OFFLINE AVATAR DEMO · Local images and synthetic roster · No call or capture" } else if self.attachments.fixture { "OFFLINE ATTACHMENT DEMO · Local staging only · No files are uploaded" } else if self.demo_stream { "OFFLINE VIEWER FIXTURE · Synthetic images and participants · No call, capture, or session restore" } else { "OFFLINE DEMO · Local sample messages · Calls require a connected account" })))
-            .when(self.error.is_some(),|v|v.child(div().px_3().py_1().gap_3().bg(rgb(0x613342)).flex().items_center().justify_between().child(div().flex_1().min_w_0().child(self.error.clone().unwrap_or_default())).child(controls::icon_button("dismiss-error",controls::Icon::Close,"Dismiss error").on_click(cx.listener(|this,_,_,cx|{this.error=None;cx.notify();})))))
+            .when(self.demo,|v|v.child(div().px_4().py_1().bg(theme_color(ThemeColor::WarningBackground)).text_color(theme_color(ThemeColor::Warning)).text_size(px(12.)).child(if self.avatar_demo_endpoint.is_some() { "OFFLINE AVATAR DEMO · Local images and synthetic roster · No call or capture" } else if self.attachments.fixture { "OFFLINE ATTACHMENT DEMO · Local staging only · No files are uploaded" } else if self.demo_stream { "OFFLINE VIEWER FIXTURE · Synthetic images and participants · No call, capture, or session restore" } else { "OFFLINE DEMO · Local sample messages · Calls require a connected account" })))
+            .when(self.error.is_some(),|v|v.child(div().px_3().py_1().gap_3().bg(theme_color(ThemeColor::DangerBackground)).text_color(theme_color(ThemeColor::Danger)).flex().items_center().justify_between().child(div().flex_1().min_w_0().child(self.error.clone().unwrap_or_default())).child(controls::icon_button("dismiss-error",controls::Icon::Close,"Dismiss error").on_click(cx.listener(|this,_,_,cx|{this.error=None;cx.notify();})))))
             .child(self.streamer_banner(cx))
             .when(window.is_fullscreen() && !viewer_open && !restore_fullscreen, |view| {
                 view.child(
-                    div().flex().justify_end().px_3().py_1().bg(rgb(PANEL)).child(
+                    div().flex().justify_end().px_3().py_1().bg(theme_color(PANEL)).child(
                         controls::quiet_button("exit-window-fullscreen", "Exit fullscreen")
                             .on_click(cx.listener(|this, _, window, _| this.exit_fullscreen(window))),
                     ),
                 )
             })
             .children(incoming_calls.into_iter().map(|(channel, name)| {
-                div().px_4().py_2().gap_3().bg(rgb(PANEL)).flex().items_center()
+                div().px_4().py_2().gap_3().bg(theme_color(PANEL)).flex().items_center()
                     .child(div().flex_1().child(format!("Incoming call · {name}")))
                     .when(!self.demo, |view| view.child(controls::quiet_button(("accept-call", channel.0), "Accept").on_click(cx.listener(move |this, _, _, cx| {
                         this.select(channel, cx);

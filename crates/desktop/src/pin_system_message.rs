@@ -92,9 +92,9 @@ impl Fluxer {
                 .focusable()
                 .tab_stop(true)
                 .cursor_pointer()
-                .text_color(rgb(ACCENT))
+                .text_color(theme_color(ACCENT))
                 .hover(|style| style.underline())
-                .focus(|style| style.underline().bg(rgb(HOVER)))
+                .focus(|style| style.underline().bg(theme_color(HOVER)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     if let Some(action) = action {
@@ -122,11 +122,11 @@ impl Fluxer {
                 .flex_wrap()
                 .items_center()
                 .gap_x(px(4.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(TEXT))
+                        .text_color(theme_color(TEXT))
                         .child(author),
                 )
                 .child("pinned")
@@ -157,7 +157,7 @@ pub(super) fn gutter() -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .child(icon(Icon::Pin, 16.))
         .into_any_element()
 }

@@ -364,171 +364,189 @@ impl Render for ContextMenu {
         let desired_height = self.items.iter().map(ContextMenuItem::height).sum::<f32>() + 12.;
         let (origin, width, height) =
             placement(self.anchor, window.viewport_size(), desired_height);
-        let rows =
-            self.items
-                .iter()
-                .cloned()
-                .enumerate()
-                .map(|(index, item)| match item {
-                    ContextMenuItem::Header(label) => div()
-                        .h(px(28.))
+        let rows = self
+            .items
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, item)| match item {
+                ContextMenuItem::Header(label) => div()
+                    .h(px(28.))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme_color(MUTED))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_ellipsis()
+                            .child(crate::emoji_sprites::unicode_text(&label, 11., false, cx)),
+                    )
+                    .into_any_element(),
+                ContextMenuItem::Separator => div()
+                    .h(px(9.))
+                    .py_1()
+                    .child(div().h(px(1.)).bg(theme_color(CONTROL_BORDER)))
+                    .into_any_element(),
+                ContextMenuItem::Slider {
+                    label,
+                    value,
+                    min,
+                    max,
+                    step,
+                    ..
+                } => {
+                    let enabled = valid_range(min, max, step);
+                    let weak = cx.entity().downgrade();
+                    div()
+                        .id(("context-menu-slider-row", index))
+                        .w_full()
+                        .min_w_0()
+                        .h(px(64.))
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .when(self.selected == Some(index), |row| {
+                            row.bg(theme_color(SELECTED))
+                        })
+                        .when(!enabled, |row| row.opacity(0.45))
+                        .child(
+                            div()
+                                .w_full()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_ellipsis()
+                                        .child(label.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .text_color(theme_color(MUTED))
+                                        .child(format!(
+                                            "{:.0}%",
+                                            normalized_value(value, min, max)
+                                        )),
+                                ),
+                        )
+                        .when(enabled, |row| {
+                            row.child(
+                                slider(
+                                    ("context-menu-slider", index),
+                                    normalized_value(value, min, max),
+                                    min,
+                                    max,
+                                    step,
+                                    SharedString::from(format!("{label} · Arrow keys, Home, End")),
+                                    move |value, window, cx| {
+                                        cx.stop_propagation();
+                                        let value = *value;
+                                        let _ = weak.update(cx, |menu, cx| {
+                                            menu.change_slider(index, value, window, cx)
+                                        });
+                                    },
+                                )
+                                .track_focus(
+                                    self.row_focus[index]
+                                        .as_ref()
+                                        .expect("enabled slider focus"),
+                                ),
+                            )
+                        })
+                        .into_any_element()
+                }
+                item => {
+                    let enabled = item.selectable();
+                    let (label, artwork, checked, danger) = match item {
+                        ContextMenuItem::Action {
+                            label,
+                            icon,
+                            danger,
+                            ..
+                        } => (label, icon, None, danger),
+                        ContextMenuItem::Toggle { label, checked, .. } => {
+                            (label, None, Some(checked), false)
+                        }
+                        _ => unreachable!(),
+                    };
+                    div()
+                        .id(("context-menu-row", index))
+                        .w_full()
+                        .min_w_0()
+                        .h(px(32.))
                         .px_2()
                         .flex()
                         .items_center()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(MUTED))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .text_ellipsis()
-                                .child(crate::emoji_sprites::unicode_text(&label, 11., false, cx)),
-                        )
-                        .into_any_element(),
-                    ContextMenuItem::Separator => div()
-                        .h(px(9.))
-                        .py_1()
-                        .child(div().h(px(1.)).bg(rgb(0x3c454d)))
-                        .into_any_element(),
-                    ContextMenuItem::Slider {
-                        label,
-                        value,
-                        min,
-                        max,
-                        step,
-                        ..
-                    } => {
-                        let enabled = valid_range(min, max, step);
-                        let weak = cx.entity().downgrade();
-                        div()
-                            .id(("context-menu-slider-row", index))
-                            .w_full()
-                            .min_w_0()
-                            .h(px(64.))
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .when(self.selected == Some(index), |row| row.bg(rgb(0x334754)))
-                            .when(!enabled, |row| row.opacity(0.45))
-                            .child(
+                        .gap_2()
+                        .rounded_md()
+                        .text_size(px(13.))
+                        .text_color(theme_color(if danger { ThemeColor::Danger } else { TEXT }))
+                        .when(!enabled, |row| row.opacity(0.45))
+                        .when(enabled, |row| {
+                            row.cursor_pointer()
+                                .track_focus(
+                                    self.row_focus[index].as_ref().expect("enabled row focus"),
+                                )
+                                .when(self.selected == Some(index), |row| {
+                                    row.bg(theme_color(if danger {
+                                        ThemeColor::DangerBackground
+                                    } else {
+                                        HOVER
+                                    }))
+                                })
+                                .hover(|row| {
+                                    row.bg(theme_color(if danger {
+                                        ThemeColor::DangerBackground
+                                    } else {
+                                        HOVER
+                                    }))
+                                })
+                        })
+                        .child(div().flex_1().min_w_0().text_ellipsis().child(label))
+                        .when_some(artwork, |row, artwork| row.child(icon(artwork, 16.)))
+                        .when_some(checked, |row, checked| {
+                            row.child(
                                 div()
-                                    .w_full()
-                                    .min_w_0()
+                                    .size(px(16.))
+                                    .flex_shrink_0()
+                                    .rounded_sm()
+                                    .border_1()
+                                    .border_color(theme_color(if checked { ACCENT } else { MUTED }))
+                                    .when(checked, |box_| box_.bg(theme_color(ACCENT)))
                                     .flex()
                                     .items_center()
-                                    .gap_2()
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .text_ellipsis()
-                                            .child(label.clone()),
-                                    )
-                                    .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                                        format!("{:.0}%", normalized_value(value, min, max)),
-                                    )),
+                                    .justify_center()
+                                    .text_size(px(12.))
+                                    .text_color(theme_color(if checked {
+                                        ACCENT_INK
+                                    } else {
+                                        TEXT
+                                    }))
+                                    .child(if checked { "✓" } else { "" }),
                             )
-                            .when(enabled, |row| {
-                                row.child(
-                                    slider(
-                                        ("context-menu-slider", index),
-                                        normalized_value(value, min, max),
-                                        min,
-                                        max,
-                                        step,
-                                        SharedString::from(format!(
-                                            "{label} · Arrow keys, Home, End"
-                                        )),
-                                        move |value, window, cx| {
-                                            cx.stop_propagation();
-                                            let value = *value;
-                                            let _ = weak.update(cx, |menu, cx| {
-                                                menu.change_slider(index, value, window, cx)
-                                            });
-                                        },
-                                    )
-                                    .track_focus(
-                                        self.row_focus[index]
-                                            .as_ref()
-                                            .expect("enabled slider focus"),
-                                    ),
-                                )
-                            })
-                            .into_any_element()
-                    }
-                    item => {
-                        let enabled = item.selectable();
-                        let (label, artwork, checked, danger) = match item {
-                            ContextMenuItem::Action {
-                                label,
-                                icon,
-                                danger,
-                                ..
-                            } => (label, icon, None, danger),
-                            ContextMenuItem::Toggle { label, checked, .. } => {
-                                (label, None, Some(checked), false)
+                        })
+                        .on_hover(cx.listener(move |menu, hovered: &bool, window, cx| {
+                            if enabled && *hovered {
+                                menu.select(index, window, cx);
                             }
-                            _ => unreachable!(),
-                        };
-                        div()
-                            .id(("context-menu-row", index))
-                            .w_full()
-                            .min_w_0()
-                            .h(px(32.))
-                            .px_2()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .rounded_md()
-                            .text_size(px(13.))
-                            .text_color(rgb(if danger { 0xef9b9f } else { TEXT }))
-                            .when(!enabled, |row| row.opacity(0.45))
-                            .when(enabled, |row| {
-                                row.cursor_pointer()
-                                    .track_focus(
-                                        self.row_focus[index].as_ref().expect("enabled row focus"),
-                                    )
-                                    .when(self.selected == Some(index), |row| {
-                                        row.bg(rgb(if danger { 0x57313b } else { 0x303940 }))
-                                    })
-                                    .hover(|row| {
-                                        row.bg(rgb(if danger { 0x57313b } else { 0x303940 }))
-                                    })
-                            })
-                            .child(div().flex_1().min_w_0().text_ellipsis().child(label))
-                            .when_some(artwork, |row, artwork| row.child(icon(artwork, 16.)))
-                            .when_some(checked, |row, checked| {
-                                row.child(
-                                    div()
-                                        .size(px(16.))
-                                        .flex_shrink_0()
-                                        .rounded_sm()
-                                        .border_1()
-                                        .border_color(rgb(if checked { ACCENT } else { MUTED }))
-                                        .when(checked, |box_| box_.bg(rgb(ACCENT)))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .text_size(px(12.))
-                                        .text_color(rgb(if checked { BG } else { TEXT }))
-                                        .child(if checked { "✓" } else { "" }),
-                                )
-                            })
-                            .on_hover(cx.listener(move |menu, hovered: &bool, window, cx| {
-                                if enabled && *hovered {
-                                    menu.select(index, window, cx);
-                                }
-                            }))
-                            .on_click(cx.listener(move |menu, event: &ClickEvent, window, cx| {
-                                cx.stop_propagation();
-                                if enabled && matches!(event, ClickEvent::Mouse(_)) {
-                                    menu.activate(index, window, cx);
-                                }
-                            }))
-                            .into_any_element()
-                    }
-                })
-                .collect::<Vec<_>>();
+                        }))
+                        .on_click(cx.listener(move |menu, event: &ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            if enabled && matches!(event, ClickEvent::Mouse(_)) {
+                                menu.activate(index, window, cx);
+                            }
+                        }))
+                        .into_any_element()
+                }
+            })
+            .collect::<Vec<_>>();
         deferred(
             anchored()
                 .position_mode(AnchoredPositionMode::Window)
@@ -548,8 +566,8 @@ impl Render for ContextMenu {
                         .track_scroll(&self.scroll)
                         .rounded_lg()
                         .border_1()
-                        .border_color(rgb(0x3c454d))
-                        .bg(rgb(PANEL))
+                        .border_color(theme_color(CONTROL_BORDER))
+                        .bg(theme_color(PANEL))
                         .shadow_lg()
                         .text_size(px(13.))
                         .on_mouse_down_out(

@@ -194,9 +194,9 @@ impl Fluxer {
                 div()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(format!("{actor} · {action} · {target}"))
-                    .child(div().text_color(rgb(MUTED)).child(format!(
+                    .child(div().text_color(theme_color(MUTED)).child(format!(
                         "Entry {}{reason}",
                         row["id"].as_str().unwrap_or("—")
                     ))),
@@ -209,7 +209,7 @@ impl Fluxer {
             .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .flex()
             .flex_col()
             .gap_3()
@@ -219,7 +219,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .text_size(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Audit log"),
@@ -234,7 +234,11 @@ impl Fluxer {
             panel = panel.child("Loading audit log…");
         }
         if let Some(error) = &self.audit_ui.error {
-            panel = panel.child(div().text_color(rgb(0xe15059)).child(error.clone()));
+            panel = panel.child(
+                div()
+                    .text_color(theme_color(ThemeColor::Danger))
+                    .child(error.clone()),
+            );
         }
         let mut buttons = div().flex().justify_end().gap_2().child(
             crate::controls::quiet_button("audit-close", "Close")

@@ -269,7 +269,7 @@ impl Fluxer {
         div()
             .px_4()
             .py_1()
-            .bg(rgb(SELECTED))
+            .bg(theme_color(SELECTED))
             .flex()
             .items_center()
             .gap_3()

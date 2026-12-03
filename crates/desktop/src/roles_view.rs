@@ -204,8 +204,10 @@ impl Fluxer {
             list = list.child(
                 controls::quiet_button(SharedString::from(format!("role-{id}")), role.name)
                     .border_b_1()
-                    .border_color(rgb(BORDER))
-                    .when(self.roles_ui.role == Some(id), |row| row.bg(rgb(SELECTED)))
+                    .border_color(theme_color(BORDER))
+                    .when(self.roles_ui.role == Some(id), |row| {
+                        row.bg(theme_color(SELECTED))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| this.select_role(Some(id), cx))),
             );
         }
@@ -298,7 +300,7 @@ impl Fluxer {
                     .max_h(px(650.))
                     .p_5()
                     .rounded_lg()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .flex()
                     .flex_col()
                     .gap_3()
@@ -308,7 +310,7 @@ impl Fluxer {
                             .flex()
                             .items_center()
                             .border_b_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(theme_color(BORDER))
                             .text_size(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("Community roles"),
@@ -388,7 +390,11 @@ impl Fluxer {
                                         )
                                     })
                                     .when_some(self.roles_ui.error.clone(), |v, e| {
-                                        v.child(div().text_color(rgb(0xe15059)).child(e))
+                                        v.child(
+                                            div()
+                                                .text_color(theme_color(ThemeColor::Danger))
+                                                .child(e),
+                                        )
                                     }),
                             ),
                     )

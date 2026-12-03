@@ -70,8 +70,8 @@ impl Projection {
                     run.strikethrough = None;
                 }
                 if named && style_tokens {
-                    run.color = rgb(0xc8b7ff).into();
-                    run.background_color = Some(rgba(0x7560a844).into());
+                    run.color = theme_color(ThemeColor::MentionBorder).into();
+                    run.background_color = Some(theme_color(ThemeColor::MentionBackground).into());
                 } else if !named {
                     run.color = rgba(0x00000000).into();
                 }
@@ -80,7 +80,7 @@ impl Projection {
                     && text[replacements.last().unwrap().source.clone()].starts_with("<t:")
                     && run.color.a > 0.
                 {
-                    run.background_color = Some(rgba(0x8a849b30).into());
+                    run.background_color = Some(theme_alpha(MUTED, 0.19).into());
                 }
                 display_runs.push(run);
             }

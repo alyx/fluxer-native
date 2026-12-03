@@ -2,9 +2,10 @@
 //! Credential-free message media. URLs come from messages or the selected
 //! instance's discovery document; account credentials never enter this client.
 use crate::{
-    Fluxer,
+    Fluxer, MUTED, SURFACE, TEXT, ThemeColor,
     image_gallery::{ImageItem, safe_image_url},
     media_animation::{animated_proxy_url, is_animated_image},
+    theme_color,
     visible_image::VisibleImage,
 };
 use fluxer_core::{Attachment, Message, User};
@@ -17,10 +18,6 @@ use std::{
     time::Duration,
 };
 
-const TEXT: u32 = 0xe7e9ea;
-const MUTED: u32 = 0xb0b9c1;
-const SURFACE: u32 = 0x242a2f;
-const LINK: u32 = 0x9cc9f3;
 const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The GPUI default client cannot fetch URLs. This adapter intentionally accepts
@@ -306,21 +303,25 @@ fn open_card(
         .py_2()
         .rounded_md()
         .border_1()
-        .border_color(rgb(0x3c454d))
-        .bg(rgb(SURFACE))
+        .border_color(theme_color(ThemeColor::Border))
+        .bg(theme_color(SURFACE))
         .max_w(px(440.))
         .text_size(px(13.))
-        .text_color(rgb(if url.is_some() { LINK } else { MUTED }))
+        .text_color(theme_color(if url.is_some() {
+            ThemeColor::Accent
+        } else {
+            MUTED
+        }))
         .child(label)
         .child(
             div()
                 .text_size(px(11.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child(detail),
         )
         .when_some(url, |card, _| {
             card.cursor_pointer()
-                .hover(|style| style.bg(rgb(0x2b3238)))
+                .hover(|style| style.bg(theme_color(ThemeColor::Hover)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     if let Some(media) = this.media_descriptor(&context) {
@@ -351,9 +352,9 @@ impl Render for MediaTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(0x1c2024))
+            .bg(theme_color(ThemeColor::Rail))
             .text_size(px(12.))
-            .text_color(rgb(TEXT))
+            .text_color(theme_color(TEXT))
             .child(self.0.clone())
     }
 }
@@ -403,14 +404,14 @@ fn preview(
                     .with_loading(|| {
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child("Loading preview…")
                             .into_any_element()
                     })
                     .with_fallback(|| {
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child("Preview unavailable · click to view image")
                             .into_any_element()
                     })
@@ -437,7 +438,7 @@ fn concealment_pill(kind: Concealment, compact: bool) -> AnyElement {
             .items_center()
             .gap_1()
             .text_size(px(11.))
-            .text_color(rgb(TEXT))
+            .text_color(rgb(0xe7e9ea))
             .child(crate::controls::icon(crate::controls::Icon::Eye, 14.))
             .child(if kind == Concealment::Sensitive {
                 "Sensitive"
@@ -461,7 +462,7 @@ fn concealment_pill(kind: Concealment, compact: bool) -> AnyElement {
             div()
                 .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(TEXT))
+                .text_color(rgb(0xe7e9ea))
                 .child(kind.label()),
         )
         .child(
@@ -494,14 +495,24 @@ fn concealed_preview(
         .max_w_full()
         .overflow_hidden()
         .rounded_md()
-        .bg(rgb(SURFACE))
+        .bg(theme_color(SURFACE))
         .cursor_pointer()
         .child(
             VisibleImage::new(frame_id, width, height, move || {
                 img(crate::concealed_image::blurred_source(url.clone()))
                     .object_fit(ObjectFit::Contain)
-                    .with_loading(|| div().size_full().bg(rgb(SURFACE)).into_any_element())
-                    .with_fallback(|| div().size_full().bg(rgb(SURFACE)).into_any_element())
+                    .with_loading(|| {
+                        div()
+                            .size_full()
+                            .bg(theme_color(SURFACE))
+                            .into_any_element()
+                    })
+                    .with_fallback(|| {
+                        div()
+                            .size_full()
+                            .bg(theme_color(SURFACE))
+                            .into_any_element()
+                    })
             })
             .enabled(false)
             .autoplay(false),
@@ -1048,7 +1059,7 @@ fn media_parts(
                             .h(px(70.))
                             .max_w_full()
                             .rounded_md()
-                            .bg(rgb(SURFACE))
+                            .bg(theme_color(SURFACE))
                             .cursor_pointer()
                             .focusable()
                             .tab_stop(true)
@@ -1366,8 +1377,8 @@ fn render_embed(
         .rounded_md()
         .border_l_4()
         .border_color(rgb(color))
-        .bg(rgb(SURFACE))
-        .text_color(rgb(TEXT))
+        .bg(theme_color(SURFACE))
+        .text_color(theme_color(TEXT))
         .text_size(px(13.));
     if let Some(provider) = embed
         .get("provider")
@@ -1376,7 +1387,7 @@ fn render_embed(
         view = view.child(
             div()
                 .text_size(px(11.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child(provider.to_owned()),
         );
     }
@@ -1395,7 +1406,7 @@ fn render_embed(
             div()
                 .id(SharedString::from(format!("embed-title-{message}-{index}")))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(LINK))
+                .text_color(theme_color(ThemeColor::Accent))
                 .child(title.to_owned())
                 .when_some(link.clone(), |title, url| {
                     title.cursor_pointer().on_click(move |_, _, cx| {
@@ -1475,7 +1486,7 @@ fn render_embed(
         view = view.child(
             div()
                 .text_size(px(11.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child(footer.to_owned()),
         );
     }

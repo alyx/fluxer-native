@@ -45,13 +45,13 @@ impl Fluxer {
                         .flex()
                         .items_center()
                         .gap_1()
-                        .child(
-                            div()
-                                .size(px(6.))
-                                .mr_1()
-                                .rounded_full()
-                                .bg(rgb(if connected { 0x6bc99d } else { 0xd4b76b })),
-                        )
+                        .child(div().size(px(6.)).mr_1().rounded_full().bg(theme_color(
+                            if connected {
+                                ThemeColor::Success
+                            } else {
+                                ThemeColor::Warning
+                            },
+                        )))
                         .child(
                             div()
                                 .flex_1()
@@ -62,7 +62,11 @@ impl Fluxer {
                                     div()
                                         .text_size(px(11.))
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(rgb(if connected { 0x6bc99d } else { TEXT }))
+                                        .text_color(theme_color(if connected {
+                                            ThemeColor::Success
+                                        } else {
+                                            TEXT
+                                        }))
                                         .text_ellipsis()
                                         .child(if self.voice_connecting {
                                             self.voice_status.clone()
@@ -77,7 +81,7 @@ impl Fluxer {
                                 .child(
                                     div()
                                         .text_size(px(10.))
-                                        .text_color(rgb(MUTED))
+                                        .text_color(theme_color(MUTED))
                                         .text_ellipsis()
                                         .child(
                                             self.state
@@ -103,7 +107,9 @@ impl Fluxer {
                                         "Share your screen"
                                     },
                                 )
-                                .when(self.sharing, |view| view.text_color(rgb(0x6bc99d)))
+                                .when(self.sharing, |view| {
+                                    view.text_color(theme_color(ThemeColor::Success))
+                                })
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         if this.sharing {
@@ -157,7 +163,7 @@ impl Fluxer {
                                     "Cancel voice connection"
                                 },
                             )
-                            .text_color(rgb(0xe79a9e))
+                            .text_color(theme_color(ThemeColor::Danger))
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.command(Command::LeaveVoice, cx)),
                             ),
@@ -199,7 +205,7 @@ impl Fluxer {
                                 .flex_1()
                                 .min_w_0()
                                 .text_size(px(11.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child(if self.shared_audio {
                                     if self.shared_audio_settings.muted {
                                         "Screen sharing · audio muted"
@@ -247,7 +253,7 @@ impl Fluxer {
                     .px_1()
                     .pt_1()
                     .border_t_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .items_center()
                     .gap_1()
@@ -293,7 +299,7 @@ impl Fluxer {
                             },
                         )
                         .when(self.state.voice.muted, |view| {
-                            view.text_color(rgb(0xe79a9e))
+                            view.text_color(theme_color(ThemeColor::Danger))
                         })
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.command(Command::SetMute(!this.state.voice.muted), cx)
@@ -314,7 +320,7 @@ impl Fluxer {
                             },
                         )
                         .when(self.state.voice.deafened, |view| {
-                            view.text_color(rgb(0xe79a9e))
+                            view.text_color(theme_color(ThemeColor::Danger))
                         })
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.command(Command::SetDeaf(!this.state.voice.deafened), cx)
@@ -398,7 +404,7 @@ impl Fluxer {
             .mx_5()
             .mt_3()
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(theme_color(BORDER))
             .rounded_md()
             .flex()
             .flex_col()
@@ -411,7 +417,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(icon(Icon::Headphones, 14.).text_color(rgb(MUTED)))
+                    .child(icon(Icon::Headphones, 14.).text_color(theme_color(MUTED)))
                     .child(
                         div()
                             .text_size(px(12.))
@@ -475,7 +481,7 @@ impl Fluxer {
                                 "Join voice"
                             },
                         )
-                        .text_color(rgb(if connected { MUTED } else { ACCENT }))
+                        .text_color(theme_color(if connected { MUTED } else { ACCENT }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if connected {
                                 this.command(Command::LeaveVoice, cx);
@@ -506,7 +512,7 @@ impl Fluxer {
                             div()
                                 .py_3()
                                 .text_size(px(12.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child("No one is here yet."),
                         )
                     })
@@ -614,8 +620,8 @@ impl Fluxer {
                                                     "Watch live stream"
                                                 },
                                             )
-                                            .text_color(rgb(if watching {
-                                                0xe79a9e
+                                            .text_color(theme_color(if watching {
+                                                ThemeColor::Danger
                                             } else {
                                                 ACCENT
                                             }))
@@ -684,7 +690,7 @@ impl Fluxer {
             .child(audio_section("Microphone test")
                 .child(audio_setting_row("Check your input","Uses your selected microphone for a level meter. Audio is not played back.")
                     .child(quiet_button("mic-test",if self.testing_microphone{"Stop test"}else{"Test microphone"})
-                        .when(self.testing_microphone,|view|view.text_color(rgb(0xe79a9e)))
+                        .when(self.testing_microphone,|view|view.text_color(theme_color(ThemeColor::Danger)))
                         .on_click(cx.listener(|this,_,_,cx|{this.testing_microphone= !this.testing_microphone;this.command(if this.testing_microphone{Command::StartMicrophoneTest}else{Command::StopMicrophoneTest},cx);}))))
                 .child(audio_meter(self.levels.0))
                 .child(audio_description(format!("Input {:.0}% · Output {:.0}%",self.levels.0*100.,self.levels.1*100.))))
@@ -694,9 +700,9 @@ impl Fluxer {
                 div().flex().flex_col().gap_2().py_2()
                     .child(div().flex().items_center().gap_2()
                         .child(div().flex_1().min_w_0().text_ellipsis().text_size(px(13.)).child(if name.is_empty(){identity.clone()}else{name.clone()}))
-                        .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(format!("{:.0}%",settings.gain*100.)))
+                        .child(div().text_size(px(12.)).text_color(theme_color(MUTED)).child(format!("{:.0}%",settings.gain*100.)))
                         .child(icon_button(SharedString::from(format!("participant-mute-{identity}")),if settings.muted{Icon::VolumeOff}else{Icon::Volume},if settings.muted{"Unmute participant for you"}else{"Mute participant for you"})
-                            .when(settings.muted,|view|view.text_color(rgb(0xe79a9e)))
+                            .when(settings.muted,|view|view.text_color(theme_color(ThemeColor::Danger)))
                             .on_click(cx.listener(move|this,_,_,cx|{let mut settings=this.context.connection_audio.get(&mute_id).copied().unwrap_or_default();settings.muted = !settings.muted;this.set_connection_audio(&mute_id,settings,cx);}))))
                     .child(slider(SharedString::from(format!("participant-volume-{identity}")),settings.gain,0.,2.,0.01,"Connection volume",cx.listener(move|this,value:&f32,_,cx|{let mut settings=this.context.connection_audio.get(&gain_id).copied().unwrap_or_default();settings.gain = *value;this.set_connection_audio(&gain_id,settings,cx);})))
             }))))
@@ -827,8 +833,8 @@ impl Fluxer {
                                             "Share"
                                         },
                                     )
-                                    .bg(rgb(ACCENT_FILL))
-                                    .text_color(rgb(TEXT))
+                                    .bg(theme_color(ACCENT_FILL))
+                                    .text_color(theme_color(ACCENT_INK))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {
                                             this.start_screen_share(source.clone(), cx)
@@ -857,7 +863,7 @@ impl Fluxer {
 fn audio_description(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
-        .text_color(rgb(MUTED))
+        .text_color(theme_color(MUTED))
         .child(text.into())
 }
 fn audio_section(title: &'static str) -> Div {
@@ -887,20 +893,25 @@ fn audio_value(title: &'static str, value: String) -> Div {
         .justify_between()
         .gap_3()
         .child(div().text_size(px(13.)).child(title))
-        .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(value))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(theme_color(MUTED))
+                .child(value),
+        )
 }
 fn audio_meter(level: f32) -> Div {
     div()
         .h(px(5.))
         .w_full()
         .rounded_full()
-        .bg(rgb(PANEL))
+        .bg(theme_color(PANEL))
         .child(
             div()
                 .h_full()
                 .rounded_full()
                 .w(relative(level.clamp(0., 1.)))
-                .bg(rgb(0x6bc99d)),
+                .bg(theme_color(ThemeColor::Success)),
         )
 }
 
@@ -911,8 +922,8 @@ impl Render for AccountTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(RAIL))
-            .text_color(rgb(TEXT))
+            .bg(theme_color(RAIL))
+            .text_color(theme_color(TEXT))
             .text_size(px(12.))
             .child(self.0.clone())
     }

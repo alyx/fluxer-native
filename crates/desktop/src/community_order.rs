@@ -44,12 +44,12 @@ impl Render for CommunityDragPreview {
             .max_w(px(198.))
             .rounded_md()
             .border_1()
-            .border_color(rgb(ACCENT))
-            .bg(rgb(SELECTED))
+            .border_color(theme_color(ACCENT))
+            .bg(theme_color(SELECTED))
             .px_2()
             .py_1()
             .text_size(px(15.))
-            .text_color(rgb(TEXT))
+            .text_color(theme_color(TEXT))
             .text_ellipsis()
             .child(self.name.clone())
     }
@@ -181,7 +181,9 @@ impl Fluxer {
             )
             .drag_over::<CommunityDrag>(move |style, drag, _, _| {
                 if drag.id != id && drag.generation == generation {
-                    style.bg(rgb(SELECTED)).border_color(rgb(ACCENT))
+                    style
+                        .bg(theme_color(SELECTED))
+                        .border_color(theme_color(ACCENT))
                 } else {
                     style
                 }
@@ -239,7 +241,9 @@ impl Fluxer {
             let row = sidebar_button(("sidebar-guild", id.0), label)
                 .flex_1()
                 .min_w_0()
-                .when(active, |row| row.text_color(rgb(TEXT)).bg(rgb(SELECTED)))
+                .when(active, |row| {
+                    row.text_color(theme_color(TEXT)).bg(theme_color(SELECTED))
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.selected_guild == Some(id) {
                         this.collapsed_community = expanded.then_some(id);

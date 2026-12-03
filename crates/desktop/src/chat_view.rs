@@ -87,7 +87,9 @@ impl Fluxer {
         icon_button("composer-sticker", Icon::Sticker, "Stickers")
             .relative()
             .when(self.sticker_picker_open, |button| {
-                button.bg(rgb(SELECTED)).text_color(rgb(TEXT))
+                button
+                    .bg(theme_color(SELECTED))
+                    .text_color(theme_color(TEXT))
             })
             .child(
                 canvas(move |rect, _, _| bounds.set(rect), |_, _, _, _| {})
@@ -187,8 +189,8 @@ impl Fluxer {
             .overflow_hidden()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(BORDER))
-            .bg(rgb(PANEL))
+            .border_color(theme_color(BORDER))
+            .bg(theme_color(PANEL))
             .shadow_lg()
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && this.dismiss_sticker_picker(window, cx) {
@@ -225,7 +227,7 @@ impl Fluxer {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child("No community stickers available"),
                     )
                 } else {
@@ -462,7 +464,7 @@ impl Fluxer {
                 .items_center()
                 .justify_end()
                 .text_size(px(11.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .invisible()
                 .group_hover(group.clone(), |style| style.visible())
                 .when(
@@ -491,8 +493,8 @@ impl Fluxer {
                 &self.state.user_settings,
             )))
             .rounded_md()
-            .hover(|row| row.bg(rgb(HOVER)))
-            .focus(|row| row.bg(rgb(SELECTED)))
+            .hover(|row| row.bg(theme_color(HOVER)))
+            .focus(|row| row.bg(theme_color(SELECTED)))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -534,9 +536,9 @@ impl Fluxer {
             .when(
                 self.search_ui.highlight == Some((message.channel_id, message.id)),
                 |view| {
-                    view.bg(rgb(0x37304f))
+                    view.bg(theme_color(ThemeColor::MentionBackground))
                         .border_l_2()
-                        .border_color(rgb(ACCENT))
+                        .border_color(theme_color(ACCENT))
                         .pl_2()
                 },
             )
@@ -596,15 +598,18 @@ impl Fluxer {
                                             }),
                                     )
                                     .child(
-                                        div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                                            message_actions::message_time(&message.timestamp),
-                                        ),
+                                        div()
+                                            .text_size(px(12.))
+                                            .text_color(theme_color(MUTED))
+                                            .child(message_actions::message_time(
+                                                &message.timestamp,
+                                            )),
                                     )
                                     .when(message.edited_timestamp.is_some(), |row| {
                                         row.child(
                                             div()
                                                 .text_size(px(10.))
-                                                .text_color(rgb(MUTED))
+                                                .text_color(theme_color(MUTED))
                                                 .child("(edited)"),
                                         )
                                     }),
@@ -644,7 +649,7 @@ impl Fluxer {
                                             div()
                                                 .pb(px(2.))
                                                 .text_size(px(10.))
-                                                .text_color(rgb(MUTED))
+                                                .text_color(theme_color(MUTED))
                                                 .child("(edited)"),
                                         )
                                     },
@@ -660,7 +665,7 @@ impl Fluxer {
                             view.child(
                                 div()
                                     .text_size(px(10.))
-                                    .text_color(rgb(MUTED))
+                                    .text_color(theme_color(MUTED))
                                     .child("(edited)"),
                             )
                         },
@@ -738,12 +743,12 @@ impl Fluxer {
                                         .text_size(px(12.))
                                         .rounded_md()
                                         .border_1()
-                                        .border_color(rgb(if reaction.me {
+                                        .border_color(theme_color(if reaction.me {
                                             ACCENT
                                         } else {
                                             BORDER
                                         }))
-                                        .bg(rgb(if reaction.me { SELECTED } else { PANEL }))
+                                        .bg(theme_color(if reaction.me { SELECTED } else { PANEL }))
                                         .on_click(
                                             cx.listener(move |this, _, _, cx| {
                                                 this.command(
@@ -786,11 +791,11 @@ impl Fluxer {
                             div()
                                 .pr_3()
                                 .text_size(px(12.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(label),
                         )
-                        .child(div().flex_1().h(px(1.)).bg(rgb(BORDER))),
+                        .child(div().flex_1().h(px(1.)).bg(theme_color(BORDER))),
                 )
             })
             .when(
@@ -847,12 +852,12 @@ impl Fluxer {
                     .items_center()
                     .justify_center()
                     .gap_3()
-                    .text_color(rgb(TEXT))
+                    .text_color(theme_color(TEXT))
                     .child(div().text_size(px(20.)).child(title))
                     .child(
                         div()
                             .text_size(px(13.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(description),
                     );
                 if let Some(error) = &self.interface.server_error {
@@ -860,14 +865,9 @@ impl Fluxer {
                 }
                 if let fluxer_core::MatureContentGate::Consent { field, id } = gate {
                     view = view.child(
-                        div()
-                            .id("mature-content-proceed")
-                            .px_3()
-                            .py_2()
-                            .rounded_md()
-                            .bg(rgb(ACCENT_FILL))
-                            .cursor_pointer()
-                            .child("Proceed")
+                        button("mature-content-proceed", "Proceed")
+                            .bg(theme_color(ACCENT_FILL))
+                            .text_color(theme_color(ACCENT_INK))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.save_display_setting(
                                     fluxer_core::DisplaySetting::MatureConsent { field, id },
@@ -1044,7 +1044,9 @@ impl Fluxer {
             .can_drop(move |dragged, _, _| can_attach && dragged.is::<ExternalPaths>())
             .drag_over::<ExternalPaths>(move |style, _, _, _| {
                 if can_attach {
-                    style.bg(rgb(0x302744)).border_color(rgb(ACCENT))
+                    style
+                        .bg(theme_color(ThemeColor::Selected))
+                        .border_color(theme_color(ACCENT))
                 } else {
                     style
                 }
@@ -1083,7 +1085,7 @@ impl Fluxer {
                     .items_center()
                     .justify_between()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .when(window.viewport_size().width < px(550.), |view| {
                         view.child(
                             icon_button("open-navigation", Icon::More, "Open conversations")
@@ -1313,7 +1315,7 @@ impl Fluxer {
                     div()
                         .px_5()
                         .py_2()
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child("Archived thread"),
                 )
             })
@@ -1402,7 +1404,7 @@ impl Fluxer {
                                         .gap_1()
                                         .pl_2()
                                         .rounded_md()
-                                        .bg(rgb(PANEL))
+                                        .bg(theme_color(PANEL))
                                         .child(icon(Icon::ScreenShare, 14.))
                                         .child(
                                             div()
@@ -1440,7 +1442,7 @@ impl Fluxer {
                         .pt_3()
                         .text_size(px(11.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child("CHANNEL CHAT"),
                 )
             })
@@ -1548,7 +1550,7 @@ impl Fluxer {
                                         .gap_3()
                                         .child(
                                             div()
-                                                .text_color(rgb(MUTED))
+                                                .text_color(theme_color(MUTED))
                                                 .flex_1()
                                                 .min_w_0()
                                                 .overflow_hidden()
@@ -1630,9 +1632,9 @@ impl Fluxer {
                             .p(px(4.))
                             .min_h(px(42.))
                             .rounded_md()
-                            .bg(rgb(0x1c2024))
+                            .bg(theme_color(ThemeColor::Rail))
                             .border_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(theme_color(BORDER))
                             .child(self.attachment_button(cx))
                             .child(div().flex_1().min_w_0().child(self.composer.clone()))
                             .when(self.gif_picker_available(), |view| {
@@ -1656,7 +1658,7 @@ impl Fluxer {
                                     self.message_pending() || self.slowmode_remaining() > 0,
                                     |button| button.opacity(0.5),
                                 )
-                                .text_color(rgb(ACCENT))
+                                .text_color(theme_color(ACCENT))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.send_from_composer(window, cx),
                                 )),
@@ -1676,7 +1678,7 @@ impl Fluxer {
                             div()
                                 .px_2()
                                 .text_size(px(10.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child(if self.slowmode_remaining() > 0 {
                                     format!(
                                         "Slowmode · {}:{:02} remaining",
@@ -1700,8 +1702,8 @@ impl Render for MessageTimestampTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(RAIL))
-            .text_color(rgb(TEXT))
+            .bg(theme_color(RAIL))
+            .text_color(theme_color(TEXT))
             .text_size(px(12.))
             .child(self.0.clone())
     }
@@ -1793,12 +1795,12 @@ impl Fluxer {
                     div()
                         .id(("forum-post", id.0))
                         .p_3()
-                        .bg(rgb(0x303136))
+                        .bg(theme_color(ThemeColor::Surface))
                         .rounded_md()
                         .cursor_pointer()
                         .focusable()
                         .tab_stop(true)
-                        .focus(|style| style.bg(rgb(0x484054)))
+                        .focus(|style| style.bg(theme_color(ThemeColor::Selected)))
                         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
                             if matches!(event.keystroke.key.as_str(), "enter" | "space")
                                 && !event.keystroke.modifiers.modified()
@@ -1811,7 +1813,7 @@ impl Fluxer {
                         }))
                         .child(div().child(post.display_name()))
                         .when(!text.is_empty(), |view| {
-                            view.child(div().text_sm().text_color(rgb(MUTED)).child(text))
+                            view.child(div().text_sm().text_color(theme_color(MUTED)).child(text))
                         })
                         .on_click(cx.listener(move |this, _, _, cx| this.select(id, cx))),
                 );

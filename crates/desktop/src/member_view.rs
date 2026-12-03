@@ -9,7 +9,7 @@ impl Fluxer {
             return div()
                 .w(px(220.))
                 .h_full()
-                .bg(rgb(PANEL))
+                .bg(theme_color(PANEL))
                 .px_3()
                 .child(self.member_panel_header("Members".into(), cx))
                 .into_any_element();
@@ -26,7 +26,7 @@ impl Fluxer {
             let mut panel = div()
                 .w(px(220.))
                 .h_full()
-                .bg(rgb(0x242a2f))
+                .bg(theme_color(PANEL))
                 .flex()
                 .flex_col()
                 .px_3()
@@ -87,7 +87,7 @@ impl Fluxer {
             return div()
                 .w(px(220.))
                 .h_full()
-                .bg(rgb(PANEL))
+                .bg(theme_color(PANEL))
                 .px_3()
                 .child(self.member_panel_header("Members".into(), cx))
                 .into_any_element();
@@ -102,7 +102,7 @@ impl Fluxer {
             return div()
                 .w(px(220.))
                 .h_full()
-                .bg(rgb(PANEL))
+                .bg(theme_color(PANEL))
                 .flex()
                 .flex_col()
                 .px_3()
@@ -110,7 +110,7 @@ impl Fluxer {
                 .child(
                     div()
                         .py_3()
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child("You cannot view members in this channel."),
                 )
                 .into_any_element();
@@ -168,7 +168,7 @@ impl Fluxer {
             .w(px(220.))
             .flex_shrink_0()
             .h_full()
-            .bg(rgb(0x242a2f))
+            .bg(theme_color(PANEL))
             .flex()
             .flex_col()
             .child(div().px_3().child(self.member_panel_header(label, cx)))
@@ -236,9 +236,9 @@ impl Fluxer {
             .justify_between()
             .gap_2()
             .border_b_1()
-            .border_color(rgb(BORDER))
+            .border_color(theme_color(BORDER))
             .text_size(px(12.))
-            .text_color(rgb(MUTED))
+            .text_color(theme_color(MUTED))
             .child(div().flex_1().min_w_0().text_ellipsis().child(label))
             .child(
                 crate::controls::quiet_button("close-members", "Close").on_click(cx.listener(
@@ -303,7 +303,7 @@ impl Fluxer {
                 .pb_1()
                 .text_size(px(11.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(0xb0b9c1))
+                .text_color(theme_color(MUTED))
                 .child(format!("{} — {}", name.to_uppercase(), count))
                 .into_any_element();
         }
@@ -311,7 +311,7 @@ impl Fluxer {
             return div()
                 .h(px(44.))
                 .px_3()
-                .text_color(rgb(0x60636b))
+                .text_color(theme_color(MUTED))
                 .child("· · ·")
                 .into_any_element();
         };
@@ -409,7 +409,7 @@ impl Fluxer {
                 .h(px(44.))
                 .px_2()
                 .rounded_md()
-                .hover(|s| s.bg(rgb(0x30383f)))
+                .hover(|s| s.bg(theme_color(SURFACE)))
                 .flex()
                 .items_center()
                 .gap_2()
@@ -437,7 +437,7 @@ impl Fluxer {
                             v.child(
                                 div()
                                     .text_size(px(11.))
-                                    .text_color(rgb(0xb0b9c1))
+                                    .text_color(theme_color(MUTED))
                                     .child(status_art),
                             )
                         }),
@@ -595,7 +595,7 @@ impl Fluxer {
                     .w(px(492.))
                     .p_5()
                     .rounded_lg()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -644,10 +644,10 @@ impl Fluxer {
                             .gap_2()
                             .child(
                                 crate::controls::quiet_button("kick-cancel", "Cancel")
-                                    .bg(rgb(if !self.context.kick_selected {
-                                        0x36434a
+                                    .bg(theme_color(if !self.context.kick_selected {
+                                        SELECTED
                                     } else {
-                                        0x30383f
+                                        SURFACE
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_kick_confirmation(window, cx)
@@ -655,11 +655,13 @@ impl Fluxer {
                             )
                             .child(
                                 crate::controls::quiet_button("kick-confirm", title)
-                                    .bg(rgb(if self.context.kick_selected {
-                                        0xe15059
-                                    } else {
-                                        0xc43b45
-                                    }))
+                                    .bg(theme_color(ThemeColor::DangerBackground))
+                                    .text_color(theme_color(ThemeColor::Danger))
+                                    .when(self.context.kick_selected, |button| {
+                                        button
+                                            .border_1()
+                                            .border_color(theme_color(ThemeColor::Danger))
+                                    })
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.accept_kick_confirmation(window, cx)
                                     })),
@@ -702,7 +704,7 @@ impl Fluxer {
                     .w(px(492.))
                     .p_5()
                     .rounded_lg()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -757,10 +759,10 @@ impl Fluxer {
                             .gap_2()
                             .child(
                                 crate::controls::quiet_button("channel-delete-cancel", "Cancel")
-                                    .bg(rgb(if !self.context.kick_selected {
-                                        0x36434a
+                                    .bg(theme_color(if !self.context.kick_selected {
+                                        SELECTED
                                     } else {
-                                        0x30383f
+                                        SURFACE
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_channel_delete_confirmation(window, cx)
@@ -771,11 +773,13 @@ impl Fluxer {
                                     "channel-delete-confirm",
                                     "Delete channel",
                                 )
-                                .bg(rgb(if self.context.kick_selected {
-                                    0xe15059
-                                } else {
-                                    0xc43b45
-                                }))
+                                .bg(theme_color(ThemeColor::DangerBackground))
+                                .text_color(theme_color(ThemeColor::Danger))
+                                .when(self.context.kick_selected, |button| {
+                                    button
+                                        .border_1()
+                                        .border_color(theme_color(ThemeColor::Danger))
+                                })
                                 .on_click(cx.listener(
                                     |this, _, window, cx| {
                                         this.accept_channel_delete_confirmation(window, cx)

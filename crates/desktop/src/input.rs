@@ -2,7 +2,10 @@
 use crate::context_menu::{ContextMenu, ContextMenuEvent, ContextMenuItem};
 use crate::message_markup::{MessageDocument, MessageTarget};
 use crate::timeline::{TextPosition, TextSelection, TranscriptRange};
-use crate::{ACCENT, BG, BORDER, CONTROL_BORDER, MUTED, SELECTED, SURFACE, TEXT};
+use crate::{
+    ACCENT, BG, BORDER, CONTROL_BORDER, MUTED, SELECTED, SURFACE, TEXT, ThemeColor, theme_alpha,
+    theme_color, theme_value,
+};
 use std::ops::Range;
 use std::{
     cell::RefCell,
@@ -1965,6 +1968,7 @@ struct DocumentLayout {
 }
 
 struct CachedRichLayout {
+    theme_revision: u64,
     width: Option<Pixels>,
     font_size: Pixels,
     line_height: Pixels,
@@ -1994,9 +1998,11 @@ impl TextInput {
         // before assigning the final width used to paint and hit-test.
         let cacheable = document.timestamps.is_empty();
         let rem_size = window.rem_size();
+        let theme_revision = crate::theme::revision();
         if cacheable
             && let Some(cached) = self.rich_layouts.borrow().iter().flatten().find(|cached| {
-                cached.width == width
+                cached.theme_revision == theme_revision
+                    && cached.width == width
                     && cached.font_size == font_size
                     && cached.line_height == line_height
                     && cached.rem_size == rem_size
@@ -2035,6 +2041,7 @@ impl TextInput {
             let mut layouts = self.rich_layouts.borrow_mut();
             layouts[1] = layouts[0].take();
             layouts[0] = Some(CachedRichLayout {
+                theme_revision,
                 width,
                 font_size,
                 line_height,
@@ -2315,7 +2322,7 @@ impl Element for TextElement {
             len: display.len(),
             font: style.font(),
             color: if empty {
-                rgb(MUTED).into()
+                theme_color(MUTED).into()
             } else {
                 style.color
             },
@@ -2504,7 +2511,7 @@ impl Element for TextElement {
                                 ),
                                 size(x2 - x1, line.height),
                             ),
-                            rgba((ACCENT << 8) | 0x60),
+                            theme_alpha(ACCENT, 0.376),
                         ));
                     }
                 }
@@ -2519,7 +2526,7 @@ impl Element for TextElement {
                     ),
                     size(px(2.), layout.line_height),
                 ),
-                rgb(ACCENT),
+                theme_color(ACCENT),
             )
         });
         let document = input.message_document.clone();
@@ -2784,9 +2791,9 @@ impl Render for TextInput {
                                 .w(px(320.))
                                 .p_1()
                                 .rounded_md()
-                                .bg(rgb(SURFACE))
+                                .bg(theme_color(SURFACE))
                                 .border_1()
-                                .border_color(rgb(BORDER))
+                                .border_color(theme_color(BORDER))
                                 .shadow_lg()
                                 .on_scroll_wheel(cx.listener(
                                     |this, event: &gpui::ScrollWheelEvent, window, cx| {
@@ -2818,7 +2825,7 @@ impl Render for TextInput {
                                                 .gap_2()
                                                 .rounded_sm()
                                                 .when(index == self.completion_index, |v| {
-                                                    v.bg(rgb(SELECTED))
+                                                    v.bg(theme_color(SELECTED))
                                                 })
                                                 .child(
                                                     div()
@@ -2855,7 +2862,9 @@ impl Render for TextInput {
                                                                     .size(px(8.))
                                                                     .rounded_full()
                                                                     .border_1()
-                                                                    .border_color(rgb(SURFACE))
+                                                                    .border_color(theme_color(
+                                                                        SURFACE,
+                                                                    ))
                                                                     .bg(rgb(color)),
                                                             )
                                                         }),
@@ -2873,7 +2882,7 @@ impl Render for TextInput {
                                                         .child(
                                                             div()
                                                                 .text_size(px(10.))
-                                                                .text_color(rgb(MUTED))
+                                                                .text_color(theme_color(MUTED))
                                                                 .text_ellipsis()
                                                                 .child(choice.detail.clone()),
                                                         ),
@@ -2971,11 +2980,11 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_scroll_wheel(cx.listener(Self::scroll))
             .when(!self.read_only && !self.attachment_paste, |view| {
-                view.bg(rgb(BG))
+                view.bg(theme_color(BG))
                     .rounded_md()
                     .border_1()
-                    .border_color(rgb(CONTROL_BORDER))
-                    .focus(|style| style.border_color(rgb(ACCENT)))
+                    .border_color(theme_color(CONTROL_BORDER))
+                    .focus(|style| style.border_color(theme_color(ThemeColor::Focus)))
             })
             .line_height(if self.read_only {
                 window.line_height()
@@ -2983,7 +2992,7 @@ impl Render for TextInput {
                 px(24.)
             })
             .when(!self.read_only, |view| view.text_size(px(15.)))
-            .text_color(rgb(TEXT))
+            .text_color(theme_color(TEXT))
             .child(
                 div()
                     .w_full()

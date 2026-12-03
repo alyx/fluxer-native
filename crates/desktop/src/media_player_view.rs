@@ -281,7 +281,7 @@ fn controls(
                 .flex_1()
                 .min_w_0()
                 .text_size(px(11.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child(format!(
                     "{} / {}",
                     time_label(clamp_time(view.position, view.duration)),
@@ -389,7 +389,11 @@ fn status(view: &PlayerView) -> Option<AnyElement> {
             .py_1()
             .max_w_full()
             .text_size(px(12.))
-            .text_color(rgb(MUTED))
+            .text_color(if view.kind == PlayerKind::Audio {
+                theme_color(MUTED)
+            } else {
+                rgb(0xe7e9ea)
+            })
             .child(text)
             .into_any_element(),
     )
@@ -432,7 +436,7 @@ fn video_surface(
                 .tab_stop(true)
                 .border_1()
                 .border_color(transparent_black())
-                .focus(|style| style.border_color(rgb(ACCENT)))
+                .focus(|style| style.border_color(rgb(0xe7e9ea)))
                 .on_key_down(move |event, window, cx| {
                     if matches!(event.keystroke.key.as_str(), "enter" | "space")
                         && !event.keystroke.modifiers.modified()
@@ -472,7 +476,7 @@ fn video_surface(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::controls::icon(Icon::Play, 28.)),
+                .child(crate::controls::icon(Icon::Play, 28.).text_color(rgb(0xe7e9ea))),
         );
     }
     if view.kind == PlayerKind::Gifv || !view.playing {
@@ -485,7 +489,7 @@ fn video_surface(
                 .rounded_sm()
                 .bg(rgba(0x242a2fcc))
                 .text_size(px(10.))
-                .text_color(rgb(TEXT))
+                .text_color(rgb(0xe7e9ea))
                 .child(if view.kind == PlayerKind::Gifv {
                     "GIF"
                 } else {
@@ -528,8 +532,8 @@ pub(super) fn render_inline(
         .rounded_lg()
         .overflow_hidden()
         .border_1()
-        .border_color(rgb(BORDER))
-        .bg(rgb(PANEL))
+        .border_color(theme_color(BORDER))
+        .bg(theme_color(PANEL))
         .flex()
         .flex_col()
         .on_click(|_, _, cx| cx.stop_propagation())
@@ -554,7 +558,7 @@ pub(super) fn render_inline(
             .px_2()
             .pt_1()
             .text_size(px(12.))
-            .text_color(rgb(TEXT))
+            .text_color(theme_color(TEXT))
             .text_ellipsis()
             .child(emoji_sprites::unicode_text(&view.title, 12., false, cx)),
     );
@@ -595,7 +599,7 @@ pub(super) fn render_modal(
             .inset_0()
             .occlude()
             .track_focus(&modal.focus)
-            .bg(rgba(0x14181bee))
+            .bg(theme_alpha(BG, 238. / 255.))
             .p_4()
             .flex()
             .flex_col()
@@ -639,7 +643,7 @@ pub(super) fn render_modal(
                     .h(px(44.))
                     .flex_shrink_0()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .items_center()
                     .gap_3()
@@ -689,8 +693,8 @@ pub(super) fn render_modal(
                             .rounded_md()
                             .overflow_hidden()
                             .border_1()
-                            .border_color(rgb(BORDER))
-                            .bg(rgb(PANEL))
+                            .border_color(theme_color(BORDER))
+                            .bg(theme_color(PANEL))
                             .on_click(|_, _, cx| cx.stop_propagation())
                             .when(view.kind != PlayerKind::Audio, |s| {
                                 s.child(video_surface(view, callback.clone(), width, height, true))
@@ -711,7 +715,7 @@ pub(super) fn render_modal(
                 div()
                     .flex_shrink_0()
                     .text_size(px(11.))
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .text_center()
                     .child("Space Play / pause · ← → Seek · J / L 10s · 0–9 Jump · ↑ ↓ Volume · M Mute · F / Esc Close"),
             ),

@@ -98,7 +98,7 @@ impl Fluxer {
             .flex_shrink_0()
             .rounded_md()
             .overflow_hidden()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .child(
                 div()
                     .h(px(94.))
@@ -113,7 +113,9 @@ impl Fluxer {
                                 .object_fit(ObjectFit::Contain)
                                 .into_any_element()
                         } else {
-                            muted("Waiting for preview…").into_any_element()
+                            muted("Waiting for preview…")
+                                .text_color(rgb(0xb0b9c1))
+                                .into_any_element()
                         },
                     ),
             )
@@ -178,7 +180,7 @@ impl Fluxer {
                     .flex_shrink_0()
                     .rounded_md()
                     .overflow_hidden()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .when(watching, |tile| {
                         tile.child(
                             div()
@@ -193,7 +195,9 @@ impl Fluxer {
                                         .object_fit(ObjectFit::Contain)
                                         .into_any_element()
                                 } else {
-                                    muted("Waiting for camera…").into_any_element()
+                                    muted("Waiting for camera…")
+                                        .text_color(rgb(0xb0b9c1))
+                                        .into_any_element()
                                 }),
                         )
                     })

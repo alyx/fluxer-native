@@ -482,9 +482,9 @@ impl Fluxer {
                     .max_w(window.viewport_size().width - px(32.))
                     .p_5()
                     .rounded_lg()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .shadow_lg()
                     .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         // The URL's menu is nested in this warning's focus path.
@@ -572,14 +572,14 @@ impl Fluxer {
                         div()
                             .mt_1()
                             .text_sm()
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child("External links can be dangerous. Be careful."),
                     )
                     .child(
                         div()
                             .mt_4()
                             .text_size(px(11.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(format!(
                                 "Destination · {}",
                                 url.host_str().unwrap_or_default()
@@ -592,7 +592,7 @@ impl Fluxer {
                                 .mt_2()
                                 .p_3()
                                 .rounded_md()
-                                .bg(rgb(BG))
+                                .bg(theme_color(BG))
                                 .max_h(px(160.))
                                 .overflow_y_scroll()
                                 .w_full()
@@ -627,7 +627,13 @@ impl Fluxer {
                         )
                     })
                     .when_some(self.message_links.trust_error.clone(), |view, error| {
-                        view.child(div().mt_2().text_sm().text_color(rgb(MUTED)).child(error))
+                        view.child(
+                            div()
+                                .mt_2()
+                                .text_sm()
+                                .text_color(theme_color(MUTED))
+                                .child(error),
+                        )
                     })
                     .child(
                         div()
@@ -652,8 +658,8 @@ impl Fluxer {
                                     },
                                 )
                                 .track_focus(&self.message_links.visit)
-                                .bg(rgb(ACCENT_FILL))
-                                .text_color(rgb(ACCENT_INK))
+                                .bg(theme_color(ACCENT_FILL))
+                                .text_color(theme_color(ACCENT_INK))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.visit_message_link(window, cx),
                                 )),

@@ -58,30 +58,13 @@ pub(super) enum WindowSetting {
     StartMinimized,
     ColoredTrayIcon,
 }
-/// Native subset of the classic base themes. Unknown saved values safely fall back to Dark.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum BaseTheme {
-    #[default]
-    Dark,
-    Coal,
-    #[serde(other)]
-    Unknown,
-}
-impl BaseTheme {
-    pub fn background(self) -> u32 {
-        if self == Self::Coal { 0x000000 } else { BG }
-    }
-    pub fn panel(self) -> u32 {
-        if self == Self::Coal { 0x101010 } else { PANEL }
-    }
-}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Preferences {
     streamer: Option<streamer_mode::Preferences>,
     reduced_motion: bool,
-    base_theme: BaseTheme,
+    base_theme: String,
+    imported_themes: Vec<serde_json::Value>,
     dedicated_navigation: bool,
     community_compact: BTreeMap<String, bool>,
     pinned_communities: BTreeSet<String>,
@@ -95,7 +78,8 @@ impl Default for Preferences {
         Self {
             streamer: None,
             reduced_motion: false,
-            base_theme: BaseTheme::Dark,
+            base_theme: "dark".into(),
+            imported_themes: Vec::new(),
             dedicated_navigation: false,
             community_compact: BTreeMap::new(),
             pinned_communities: BTreeSet::new(),
@@ -110,6 +94,7 @@ impl Default for Preferences {
 pub(super) struct NativePreferences {
     preferences: Preferences,
     path: Option<std::path::PathBuf>,
+    imported_themes: Vec<theme::Theme>,
     pub recording: Option<Shortcut>,
     pub error: Option<String>,
     pub server_pending: bool,
@@ -189,6 +174,9 @@ fn validate(bindings: &[String; 5]) -> Result<(), String> {
 impl NativePreferences {
     pub fn new(demo: bool) -> Self {
         let path = (!demo).then(path).flatten();
+        Self::load(path, demo)
+    }
+    fn load(path: Option<std::path::PathBuf>, demo: bool) -> Self {
         let mut error = None;
         let mut preferences = path
             .as_ref()
@@ -214,16 +202,76 @@ impl NativePreferences {
                 !demo && desktop_notifications::legacy_streamer_enabled(),
             ));
         }
-        Self {
+        let imported_themes = Self::validated_themes(&preferences.imported_themes);
+        if !theme::builtins()
+            .iter()
+            .chain(imported_themes.iter())
+            .any(|theme| theme.id == preferences.base_theme)
+        {
+            preferences.base_theme = "dark".into();
+        }
+        let result = Self {
             preferences,
             path,
+            imported_themes,
             recording: None,
             error,
             server_pending: false,
             server_error: None,
             font_draft: None,
             settings_navigation_open: false,
+        };
+        theme::apply(result.selected_theme());
+        result
+    }
+    fn validated_themes(values: &[serde_json::Value]) -> Vec<theme::Theme> {
+        let mut themes: Vec<theme::Theme> = Vec::new();
+        for value in values {
+            if let Ok(theme) = theme::parse_import(value) {
+                if let Some(existing) = themes.iter_mut().find(|existing| existing.id == theme.id) {
+                    *existing = theme;
+                } else {
+                    themes.push(theme);
+                }
+            }
         }
+        themes
+    }
+    pub fn themes(&self) -> impl Iterator<Item = &theme::Theme> {
+        theme::builtins().iter().chain(self.imported_themes.iter())
+    }
+    pub fn selected_theme(&self) -> &theme::Theme {
+        self.themes()
+            .find(|theme| theme.id == self.preferences.base_theme)
+            .unwrap_or(&theme::builtins()[0])
+    }
+    pub fn set_theme(&mut self, id: &str) {
+        if !self.themes().any(|theme| theme.id == id) {
+            return;
+        }
+        let mut next = self.preferences.clone();
+        next.base_theme = id.to_owned();
+        self.persist(next);
+        if self.error.is_none() {
+            theme::apply(self.selected_theme());
+        }
+    }
+    pub fn import_theme(&mut self, value: serde_json::Value) -> Result<String, String> {
+        let imported = theme::parse_import(&value)?;
+        let mut next = self.preferences.clone();
+        next.imported_themes.retain(|existing| {
+            theme::parse_import(existing).map_or(true, |theme| theme.id != imported.id)
+        });
+        next.imported_themes.push(value);
+        self.persist(next);
+        if let Some(error) = &self.error {
+            return Err(error.clone());
+        }
+        self.imported_themes = Self::validated_themes(&self.preferences.imported_themes);
+        if self.preferences.base_theme == imported.id {
+            theme::apply(self.selected_theme());
+        }
+        Ok(imported.name)
     }
     pub fn streamer(&self) -> streamer_mode::Preferences {
         self.preferences.streamer.unwrap_or_default()
@@ -268,17 +316,6 @@ impl NativePreferences {
             WindowSetting::StartMinimized => next.window_behavior.start_minimized = value,
             WindowSetting::ColoredTrayIcon => next.window_behavior.colored_tray_icon = value,
         }
-        self.persist(next);
-    }
-    pub fn base_theme(&self) -> BaseTheme {
-        match self.preferences.base_theme {
-            BaseTheme::Unknown => BaseTheme::Dark,
-            theme => theme,
-        }
-    }
-    pub fn set_base_theme(&mut self, theme: BaseTheme) {
-        let mut next = self.preferences.clone();
-        next.base_theme = theme;
         self.persist(next);
     }
     pub fn dedicated_navigation(&self) -> bool {
@@ -483,28 +520,79 @@ impl Fluxer {
 #[cfg(test)]
 mod tests {
     use super::{
-        BaseTheme, NativePreferences, Preferences, Shortcut, WindowBehavior, WindowSetting,
-        keystroke, valid, validate,
+        NativePreferences, Preferences, Shortcut, WindowBehavior, WindowSetting, keystroke, valid,
+        validate,
     };
     use gpui::Keystroke;
+    fn sample_theme(id: &str, accent: &str) -> serde_json::Value {
+        serde_json::json!({"schema_version": 1, "id": id, "name": "Test", "extends": "dark", "colors": {"accent": accent}})
+    }
     #[test]
-    fn base_theme_persists_and_failed_save_preserves_active_theme() {
+    fn themes_persist_and_failed_save_preserves_selection() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("interface.json");
-        let mut prefs = NativePreferences::new(true);
-        prefs.path = Some(path.clone());
-        prefs.set_base_theme(BaseTheme::Coal);
-        let saved: Preferences = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert_eq!(saved.base_theme, BaseTheme::Coal);
-        assert_eq!(prefs.base_theme().background(), 0);
-        prefs.path = Some(path.join("impossible"));
-        prefs.set_base_theme(BaseTheme::Dark);
-        assert_eq!(prefs.base_theme(), BaseTheme::Coal);
-        assert!(prefs.error.is_some());
+        let mut prefs = NativePreferences::load(Some(path.clone()), true);
+        prefs.set_theme("coal");
+        assert_eq!(prefs.selected_theme().id, "coal");
+        let mut reloaded = NativePreferences::load(Some(path.clone()), true);
+        assert_eq!(reloaded.selected_theme().id, "coal");
+        reloaded.path = Some(path.join("impossible"));
+        reloaded.set_theme("dark");
+        assert_eq!(reloaded.selected_theme().id, "coal");
+        assert!(reloaded.error.is_some());
         let old: Preferences = serde_json::from_str("{}").unwrap();
-        assert_eq!(old.base_theme, BaseTheme::Dark);
-        let future: Preferences = serde_json::from_str(r#"{"base_theme":"future"}"#).unwrap();
-        assert_eq!(future.base_theme, BaseTheme::Unknown);
+        assert_eq!(old.base_theme, "dark");
+    }
+    #[test]
+    fn imports_survive_restart_replace_by_id_and_invalid_entries_are_ignored() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("interface.json");
+        let mut prefs = NativePreferences::load(Some(path.clone()), true);
+        let first = sample_theme("examples.test", "#7755cc");
+        prefs.import_theme(first).unwrap();
+        assert_eq!(prefs.selected_theme().id, "dark");
+        prefs.set_theme("examples.test");
+        let replacement = sample_theme("examples.test", "#123456");
+        prefs.import_theme(replacement.clone()).unwrap();
+        assert_eq!(prefs.selected_theme().id, "examples.test");
+        assert_eq!(
+            prefs.themes().filter(|t| t.id == "examples.test").count(),
+            1
+        );
+        let mut saved: Preferences =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved.imported_themes, vec![replacement]);
+        saved
+            .imported_themes
+            .push(serde_json::json!({"invalid": true}));
+        std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+        let reloaded = NativePreferences::load(Some(path.clone()), true);
+        assert_eq!(reloaded.selected_theme().id, "examples.test");
+        assert_eq!(reloaded.themes().count(), 3);
+        saved.base_theme = "missing.theme".into();
+        std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+        let reloaded = NativePreferences::load(Some(path), true);
+        assert_eq!(reloaded.selected_theme().id, "dark");
+    }
+    #[test]
+    fn failed_import_does_not_change_available_themes() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("interface.json");
+        let mut prefs = NativePreferences::load(Some(path.clone()), true);
+        prefs.set_theme("coal");
+        assert!(
+            prefs
+                .import_theme(serde_json::json!({"invalid": true}))
+                .is_err()
+        );
+        prefs.path = Some(path.join("impossible"));
+        assert!(
+            prefs
+                .import_theme(sample_theme("examples.test", "#7755cc"))
+                .is_err()
+        );
+        assert_eq!(prefs.themes().count(), 2);
+        assert_eq!(prefs.selected_theme().id, "coal");
     }
     #[test]
     fn shortcut_conflicts_and_reserved_keys_are_rejected() {

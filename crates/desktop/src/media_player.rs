@@ -699,7 +699,7 @@ impl Render for MediaPlayer {
                     }))
                     .rounded_lg()
                     .overflow_hidden()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .cursor_pointer()
                     .focusable()
                     .tab_stop(true)
@@ -719,6 +719,7 @@ impl Render for MediaPlayer {
                                     .py_2()
                                     .rounded_full()
                                     .bg(rgba(0x17131fee))
+                                    .text_color(rgb(0xe7e9ea))
                                     .text_size(px(12.))
                                     .child(label),
                             ),

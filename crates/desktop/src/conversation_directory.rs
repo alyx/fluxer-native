@@ -66,7 +66,7 @@ impl Fluxer {
         let rows = if channels.is_empty() {
             div()
                 .py_3()
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child("No conversations to show.")
                 .into_any_element()
         } else {
@@ -115,7 +115,7 @@ impl Fluxer {
                             .flex()
                             .gap_2()
                             .border_b_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(theme_color(BORDER))
                             .children(
                                 [
                                     (DirectFilter::Recent, "Recent"),
@@ -129,7 +129,11 @@ impl Fluxer {
                                         label,
                                     )
                                     .border_b_1()
-                                    .border_color(rgb(if value == filter { ACCENT } else { BG }))
+                                    .border_color(theme_color(if value == filter {
+                                        ACCENT
+                                    } else {
+                                        BG
+                                    }))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {
                                             this.conversation_directory_ui.direct_filter = value;
@@ -279,10 +283,13 @@ impl Fluxer {
             .items_center()
             .gap_2()
             .border_b_1()
-            .border_color(rgb(BORDER))
+            .border_color(theme_color(BORDER))
             .cursor_pointer()
-            .hover(|row| row.bg(rgb(HOVER)))
-            .focus(|row| row.bg(rgb(SELECTED)).border_color(rgb(ACCENT)))
+            .hover(|row| row.bg(theme_color(HOVER)))
+            .focus(|row| {
+                row.bg(theme_color(SELECTED))
+                    .border_color(theme_color(ACCENT))
+            })
             .when(!compact && !self.streaming().hide_names, |row| {
                 row.child(
                     div()
@@ -302,7 +309,7 @@ impl Fluxer {
                     .child(
                         div()
                             .text_size(px(13.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .text_ellipsis()
                             .child(preview),
                     ),
@@ -312,7 +319,7 @@ impl Fluxer {
                     .flex_shrink_0()
                     .size(px(6.))
                     .rounded_full()
-                    .when(unread, |dot| dot.bg(rgb(ACCENT))),
+                    .when(unread, |dot| dot.bg(theme_color(ACCENT))),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.selected_guild = None;
@@ -373,7 +380,7 @@ impl Fluxer {
             rows = rows.child(
                 div()
                     .py_3()
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child("No joined communities to show."),
             );
         }
@@ -421,9 +428,9 @@ impl Fluxer {
                 .gap_2()
                 .px_2()
                 .border_b_1()
-                .border_color(rgb(BORDER))
+                .border_color(theme_color(BORDER))
                 .cursor_pointer()
-                .hover(|row| row.bg(rgb(HOVER)))
+                .hover(|row| row.bg(theme_color(HOVER)))
                 .child(
                     div()
                         .flex_1()
@@ -431,8 +438,11 @@ impl Fluxer {
                         .text_ellipsis()
                         .child(guild.name.clone()),
                 )
-                .child(div().flex_1().text_color(rgb(MUTED)).child(detail))
-                .focus(|row| row.bg(rgb(SELECTED)).border_color(rgb(ACCENT)))
+                .child(div().flex_1().text_color(theme_color(MUTED)).child(detail))
+                .focus(|row| {
+                    row.bg(theme_color(SELECTED))
+                        .border_color(theme_color(ACCENT))
+                })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_directory_community(id, first_channel, cx);
                     if first_channel.is_some() {
@@ -500,7 +510,11 @@ impl Fluxer {
                     .child(div().text_size(px(14.)).child("Find a joined community"))
                     .child(self.conversation_directory_ui.community_search.clone())
                     .when_some(self.interface.error.clone(), |view, error| {
-                        view.child(div().text_color(rgb(0xf2b8b5)).child(error))
+                        view.child(
+                            div()
+                                .text_color(theme_color(ThemeColor::Danger))
+                                .child(error),
+                        )
                     })
                     .child(rows),
             )
@@ -539,7 +553,7 @@ fn directory_header(title: &'static str) -> Div {
         .flex()
         .items_center()
         .border_b_1()
-        .border_color(rgb(BORDER))
+        .border_color(theme_color(BORDER))
         .text_size(px(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(title)

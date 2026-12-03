@@ -171,7 +171,7 @@ impl Fluxer {
                     .items_center()
                     .gap_1()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child(icon(Icon::Forward, 14.))
                     .child("Forwarded message")
                     .into_any_element(),
@@ -184,7 +184,7 @@ impl Fluxer {
                     .items_center()
                     .gap_1()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child(icon(Icon::Reply, 14.))
                     .child("Original message unavailable")
                     .into_any_element(),

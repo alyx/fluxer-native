@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "coal",
+  "name": "Coal",
+  "extends": "dark",
+  "colors": {
+    "background": "#000000",
+    "panel": "#101010",
+    "rail": "#080808",
+    "surface": "#1b1b1b",
+    "border": "#3b3b3b",
+    "control_border": "#818181",
+    "hover": "#272727",
+    "selected": "#263846",
+    "code_background": "#141414"
+  }
+}

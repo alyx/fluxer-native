@@ -94,6 +94,15 @@ pub(super) struct SessionRevocation {
     error: Option<String>,
 }
 
+#[derive(Default)]
+pub(super) enum ThemeImport {
+    #[default]
+    Idle,
+    Pending,
+    Imported(String),
+    Failed(String),
+}
+
 pub(super) struct ProfileEdit {
     name: Entity<TextInput>,
     bio: Entity<TextInput>,
@@ -201,6 +210,108 @@ impl ProfileEdit {
 }
 
 impl Fluxer {
+    fn pick_theme_file(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.theme_import, ThemeImport::Pending) {
+            return;
+        }
+        self.theme_import = ThemeImport::Pending;
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import theme".into()),
+        });
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |entity, cx| {
+            let result = match picker.await {
+                Ok(Ok(Some(paths))) => match paths.into_iter().next() {
+                    Some(path) => executor
+                        .spawn(async move { theme::read_import(&path) })
+                        .await
+                        .map(Some),
+                    None => Ok(None),
+                },
+                Ok(Ok(None)) => Ok(None),
+                Ok(Err(error)) => Err(format!("Could not open the theme picker: {error}")),
+                Err(_) => Err("The theme picker closed unexpectedly.".into()),
+            };
+            let _ = entity.update(cx, |this, cx| {
+                this.theme_import = match result.and_then(|value| {
+                    value
+                        .map(|value| this.interface.import_theme(value))
+                        .transpose()
+                }) {
+                    Ok(Some(name)) => ThemeImport::Imported(name),
+                    Ok(None) => ThemeImport::Idle,
+                    Err(error) => ThemeImport::Failed(error),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn theme_setting(&self, cx: &mut Context<Self>) -> Div {
+        let selected = &self.interface.selected_theme().id;
+        let pending = matches!(self.theme_import, ThemeImport::Pending);
+        let choices = self
+            .interface
+            .themes()
+            .map(|theme| {
+                let id = theme.id.clone();
+                choice_button(
+                    SharedString::from(format!("appearance-theme-{id}")),
+                    theme.name.clone(),
+                    &id == selected,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.interface.set_theme(&id);
+                    if !matches!(this.theme_import, ThemeImport::Pending) {
+                        this.theme_import = ThemeImport::Idle;
+                    }
+                    cx.notify();
+                }))
+            })
+            .collect::<Vec<_>>();
+        let status = match &self.theme_import {
+            ThemeImport::Imported(name) => Some((format!("Imported {name}."), ThemeColor::Success)),
+            ThemeImport::Failed(error) => Some((error.clone(), ThemeColor::Danger)),
+            _ => None,
+        };
+        div()
+            .child(setting_row(
+                "Theme",
+                "Saved on this device.",
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_end()
+                    .gap_1()
+                    .children(choices)
+                    .child(
+                        quiet_button(
+                            "import-theme",
+                            if pending {
+                                "Importing…"
+                            } else {
+                                "Import theme…"
+                            },
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_theme_file(cx))),
+                    ),
+            ))
+            .when_some(status, |view, (text, role)| {
+                view.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(theme_color(role))
+                        .child(text),
+                )
+            })
+    }
+
     pub(super) fn open_settings(
         &mut self,
         section: Section,
@@ -395,23 +506,22 @@ impl Fluxer {
                     let kind = item["type"].as_str().unwrap_or("").to_owned();
                     let id = item["id"].as_str().unwrap_or("").to_owned();
                     let flags = item["visibility_flags"].as_i64().unwrap_or(0);
-                    let mut row =
-                        div()
-                            .p_4()
-                            .bg(rgb(PANEL))
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(format!(
-                                "{} · {}{}",
-                                name,
-                                kind,
-                                if item["verified"].as_bool() == Some(true) {
-                                    " · Verified"
-                                } else {
-                                    ""
-                                }
-                            ));
+                    let mut row = div()
+                        .p_4()
+                        .bg(theme_color(PANEL))
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(format!(
+                            "{} · {}{}",
+                            name,
+                            kind,
+                            if item["verified"].as_bool() == Some(true) {
+                                " · Verified"
+                            } else {
+                                ""
+                            }
+                        ));
                     for (flag, label) in [(1, "Everyone"), (2, "Friends"), (4, "Community members")]
                     {
                         let enabled = flags & flag != 0 || (flag != 1 && flags & 1 != 0);
@@ -558,7 +668,7 @@ impl Fluxer {
                     .join(" · ");
                     let mut row = div()
                         .p_4()
-                        .bg(rgb(PANEL))
+                        .bg(theme_color(PANEL))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -612,7 +722,7 @@ impl Fluxer {
         if let Some(pending) = &self.session_revocation {
             let mut dialog = div()
                 .p_4()
-                .bg(rgb(SURFACE))
+                .bg(theme_color(SURFACE))
                 .flex()
                 .flex_col()
                 .gap_2()
@@ -818,7 +928,7 @@ impl Fluxer {
         let mut body = div().mt_4().flex().flex_col().gap_2().child(
             div()
                 .text_size(px(12.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child("AVATAR"),
         );
         if let Some(cropped) = &self.profile_edit.cropped {
@@ -1047,7 +1157,7 @@ impl Fluxer {
         let mut body = div().mt_4().flex().flex_col().gap_2().child(
             div()
                 .text_size(px(12.))
-                .text_color(rgb(MUTED))
+                .text_color(theme_color(MUTED))
                 .child("BANNER"),
         );
         if let Some(banner_cropped) = &self.profile_edit.banner_cropped {
@@ -1071,7 +1181,7 @@ impl Fluxer {
                 div()
                     .w(px(340.))
                     .h(px(120.))
-                    .bg(rgb(SELECTED))
+                    .bg(theme_color(SELECTED))
                     .when_some(url, |v, url| {
                         v.child(img(url).w_full().h_full().object_fit(ObjectFit::Cover))
                     }),
@@ -1180,7 +1290,12 @@ impl Fluxer {
                 .flex_col()
                 .gap_1()
                 .mt_4()
-                .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(title))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(theme_color(MUTED))
+                        .child(title),
+                )
                 .child(input)
         };
         let pending = self.profile_edit.pending
@@ -1307,7 +1422,7 @@ impl Fluxer {
                                 .items_center()
                                 .gap_2()
                                 .border_b_1()
-                                .border_color(rgb(BORDER))
+                                .border_color(theme_color(BORDER))
                                 .when(narrow, |header| {
                                     header.child(
                                         icon_button(
@@ -1354,11 +1469,11 @@ impl Fluxer {
                 nav.w(px(214.))
                     .flex_shrink_0()
                     .border_r_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
             })
             .flex()
             .flex_col()
-            .bg(rgb(self.interface.base_theme().panel()))
+            .bg(theme_color(PANEL))
             .child(
                 div()
                     .h(px(44.))
@@ -1368,7 +1483,7 @@ impl Fluxer {
                     .items_center()
                     .justify_between()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(
                         div()
                             .text_size(px(23.))
@@ -1407,7 +1522,7 @@ impl Fluxer {
                                     .py_2()
                                     .text_size(px(12.))
                                     .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(MUTED))
+                                    .text_color(theme_color(MUTED))
                                     .child(*group),
                             )
                             .children(links.iter().filter_map(|&(section, id, label)| {
@@ -1422,7 +1537,8 @@ impl Fluxer {
                                         .w_full()
                                         .text_size(px(15.))
                                         .when(selected, |row| {
-                                            row.bg(rgb(SELECTED)).text_color(rgb(TEXT))
+                                            row.bg(theme_color(SELECTED))
+                                                .text_color(theme_color(TEXT))
                                         })
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.open_settings(section, window, cx);
@@ -1437,7 +1553,7 @@ impl Fluxer {
                     .mx_2()
                     .p_2()
                     .border_t_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(
                         quiet_button("settings-sign-out", "Sign out")
                             .w_full()
@@ -1464,9 +1580,9 @@ impl Fluxer {
                     .w_full()
                     .max_w(px(492.))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .rounded_md()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .child(
                         div()
                             .h(px(47.))
@@ -1475,7 +1591,7 @@ impl Fluxer {
                             .items_center()
                             .justify_between()
                             .border_b_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(theme_color(BORDER))
                             .child(heading("Sign out of Fluxer?"))
                             .child(
                                 icon_button("close-sign-out", Icon::Close, "Cancel sign out")
@@ -1503,7 +1619,7 @@ impl Fluxer {
                                     ))
                                     .child(
                                         button("confirm-sign-out", "Sign out")
-                                            .text_color(rgb(0xf5a6a6))
+                                            .text_color(theme_color(ThemeColor::Danger))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.settings_logout = false;
                                                 this.logout(cx);
@@ -1531,7 +1647,7 @@ pub(super) fn setting_row(title: &str, description: &str, control: impl IntoElem
         .w_full()
         .py_4()
         .border_b_1()
-        .border_color(rgb(BORDER))
+        .border_color(theme_color(BORDER))
         .flex()
         .items_center()
         .gap_4()
@@ -1548,7 +1664,7 @@ pub(super) fn setting_row(title: &str, description: &str, control: impl IntoElem
                     div()
                         .mt_1()
                         .text_size(px(13.))
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child(description.to_owned()),
                 ),
         )
@@ -1653,24 +1769,7 @@ impl Fluxer {
                             .map(|key| (self.streaming().name(&guild.name).into_owned(), key))
                     });
                 body = body
-                    .child(setting_row(
-                        "Base theme",
-                        "Saved on this device.",
-                        div().flex().gap_1().children(
-                            [
-                                (native_preferences::BaseTheme::Dark, "Dark"),
-                                (native_preferences::BaseTheme::Coal, "Coal"),
-                            ]
-                            .into_iter()
-                            .map(|(theme, label)| {
-                                choice_button(label, label, self.interface.base_theme() == theme)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.interface.set_base_theme(theme);
-                                        cx.notify();
-                                    }))
-                            }),
-                        ),
-                    ))
+                    .child(self.theme_setting(cx))
                     .child(setting_row(
                         "Message style",
                         "Applies to direct messages and communities using your account default.",
@@ -1761,15 +1860,20 @@ impl Fluxer {
                             }),
                     )
                     .child(
-                        div().mt_4().p_4().rounded_md().bg(rgb(PANEL)).child(
-                            div()
-                                .text_size(px(size))
-                                .line_height(px(size * 1.375))
-                                .child(
-                                    "The quick brown fox jumps over the lazy dog.
+                        div()
+                            .mt_4()
+                            .p_4()
+                            .rounded_md()
+                            .bg(theme_color(PANEL))
+                            .child(
+                                div()
+                                    .text_size(px(size))
+                                    .line_height(px(size * 1.375))
+                                    .child(
+                                        "The quick brown fox jumps over the lazy dog.
 A preview of your message text size.",
-                                ),
-                        ),
+                                    ),
+                            ),
                     )
                     .child(setting_row(
                         "Navigation",
@@ -1840,7 +1944,7 @@ A preview of your message text size.",
                 let reduced = self.interface.reduced_motion();
                 body=body.child(muted("Motion preferences · saved on this device"))
                     .child(setting_row("Reduce motion", "Pause automatic GIF animation in chat and search. Hover or open an image to play it intentionally.",toggle("settings-reduced-motion",reduced,"Reduce motion").on_click(cx.listener(|this,_,_,cx|{this.interface.toggle_motion();cx.notify();}))))
-                    .child(div().mt_4().text_color(rgb(MUTED)).child("Message text size and compact display are available under Appearance."));
+                    .child(div().mt_4().text_color(theme_color(MUTED)).child("Message text size and compact display are available under Appearance."));
             }
             Section::MessagesMedia => {
                 let autoplay = media_animation::gif_autoplay(&self.state.user_settings);
@@ -1929,9 +2033,9 @@ A preview of your message text size.",
                             .mt_2()
                             .p_3()
                             .rounded_md()
-                            .bg(rgb(PANEL))
+                            .bg(theme_color(PANEL))
                             .text_size(px(13.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(self.desktop_tray_status()),
                     );
                 if !linux {
@@ -2036,7 +2140,7 @@ A preview of your message text size.",
                     ));
                 }
                 body=body.child(div().mt_4().child(quiet_button("settings-reset-keybinds","Reset shortcuts").on_click(cx.listener(|this,_,_,cx|{this.interface.reset();cx.notify();}))))
-                    .child(div().mt_2().text_size(px(13.)).text_color(rgb(MUTED)).child("F8 remains reserved for in-app push to talk. These shortcuts do not control the app globally."));
+                    .child(div().mt_2().text_size(px(13.)).text_color(theme_color(MUTED)).child("F8 remains reserved for in-app push to talk. These shortcuts do not control the app globally."));
             }
             _ => {}
         }
@@ -2051,11 +2155,21 @@ A preview of your message text size.",
                 body = body.child(muted("Saving account preference…"));
             }
             if let Some(error) = &self.interface.server_error {
-                body = body.child(div().mt_2().text_color(rgb(0xe79a9e)).child(error.clone()));
+                body = body.child(
+                    div()
+                        .mt_2()
+                        .text_color(theme_color(ThemeColor::Danger))
+                        .child(error.clone()),
+                );
             }
         }
         if let Some(error) = &self.interface.error {
-            body = body.child(div().mt_2().text_color(rgb(0xe79a9e)).child(error.clone()));
+            body = body.child(
+                div()
+                    .mt_2()
+                    .text_color(theme_color(ThemeColor::Danger))
+                    .child(error.clone()),
+            );
         }
         div()
             .id("expanded-settings-body")
@@ -2069,12 +2183,16 @@ A preview of your message text size.",
     }
 }
 
-fn choice_button(id: impl Into<ElementId>, label: &'static str, selected: bool) -> Stateful<Div> {
+fn choice_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
     quiet_button(id, label)
         .text_size(px(14.))
         .when(selected, |row| {
-            row.bg(rgb(SELECTED))
-                .text_color(rgb(TEXT))
-                .border_color(rgb(ACCENT))
+            row.bg(theme_color(SELECTED))
+                .text_color(theme_color(TEXT))
+                .border_color(theme_color(ACCENT))
         })
 }

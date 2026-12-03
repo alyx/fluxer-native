@@ -11,8 +11,8 @@ impl Render for StatusTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(RAIL))
-            .text_color(rgb(TEXT))
+            .bg(theme_color(RAIL))
+            .text_color(theme_color(TEXT))
             .text_size(px(12.))
             .child("Set status")
     }
@@ -513,7 +513,7 @@ impl Fluxer {
                 .w(px(492.))
                 .p_5()
                 .rounded_lg()
-                .bg(rgb(PANEL))
+                .bg(theme_color(PANEL))
                 .shadow_lg()
                 .flex()
                 .flex_col()
@@ -562,7 +562,7 @@ impl Fluxer {
                     view.child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xf2b8b5))
+                            .text_color(theme_color(ThemeColor::Danger))
                             .child(error),
                     )
                 })
@@ -655,7 +655,7 @@ impl Fluxer {
                     .w(px(220.))
                     .p_2()
                     .rounded_lg()
-                    .bg(rgb(0x242a2f))
+                    .bg(theme_color(PANEL))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -681,10 +681,10 @@ impl Fluxer {
                                 .px_2()
                                 .py_2()
                                 .rounded_md()
-                                .bg(rgb(if selected == index {
-                                    0x41424a
+                                .bg(theme_color(if selected == index {
+                                    SELECTED
                                 } else {
-                                    0x242a2f
+                                    PANEL
                                 }))
                                 .flex()
                                 .items_center()
@@ -700,7 +700,7 @@ impl Fluxer {
                     .child(
                         div()
                             .rounded_md()
-                            .bg(rgb(if selected == 4 { 0x41424a } else { 0x242a2f }))
+                            .bg(theme_color(if selected == 4 { SELECTED } else { PANEL }))
                             .child(self.status_ui.duration_picker.clone()),
                     )
                     .child(
@@ -709,7 +709,7 @@ impl Fluxer {
                             .px_2()
                             .py_2()
                             .rounded_md()
-                            .bg(rgb(if selected == 5 { 0x41424a } else { 0x242a2f }))
+                            .bg(theme_color(if selected == 5 { SELECTED } else { PANEL }))
                             .flex()
                             .items_center()
                             .gap_2()
@@ -728,7 +728,7 @@ impl Fluxer {
                                 .px_2()
                                 .py_2()
                                 .rounded_md()
-                                .bg(rgb(if selected == 6 { 0x41424a } else { 0x242a2f }))
+                                .bg(theme_color(if selected == 6 { SELECTED } else { PANEL }))
                                 .child("Clear custom status")
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.select_status(6, window, cx)
@@ -743,7 +743,7 @@ impl Fluxer {
                             div()
                                 .px_2()
                                 .text_size(px(11.))
-                                .text_color(rgb(0xf2b8b5))
+                                .text_color(theme_color(ThemeColor::Danger))
                                 .child(error),
                         )
                     }),

@@ -200,7 +200,7 @@ impl Fluxer {
             .relative()
             .rounded_md()
             .border_2()
-            .border_color(rgb(if selected { ACCENT } else { BORDER }))
+            .border_color(theme_color(if selected { ACCENT } else { BORDER }))
             .bg(rgb(0x08070a))
             .overflow_hidden()
             .cursor_pointer()
@@ -236,6 +236,7 @@ impl Fluxer {
                         .justify_center()
                         .gap_2()
                         .text_center()
+                        .text_color(rgb(0xe7e9ea))
                         .child(
                             div()
                                 .text_size(px(13.))
@@ -253,7 +254,7 @@ impl Fluxer {
                                 div()
                                     .max_w(px(340.))
                                     .text_size(px(11.))
-                                    .text_color(rgb(MUTED))
+                                    .text_color(rgb(0xb0b9c1))
                                     .child(error.clone()),
                             )
                         })
@@ -263,8 +264,8 @@ impl Fluxer {
                                     SharedString::from(format!("retry-tiled-{identity}")),
                                     "Retry stream",
                                 )
-                                .bg(rgb(ACCENT_FILL))
-                                .text_color(rgb(ACCENT_INK))
+                                .bg(theme_color(ACCENT_FILL))
+                                .text_color(theme_color(ACCENT_INK))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -287,11 +288,11 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .bg(rgba(0x242a2fee))
-                    .child(div().size(px(5.)).rounded_full().bg(rgb(if ended {
+                    .bg(theme_alpha(PANEL, 238. / 255.))
+                    .child(div().size(px(5.)).rounded_full().bg(theme_color(if ended {
                         MUTED
                     } else {
-                        0x6bc99d
+                        ThemeColor::Success
                     })))
                     .child(
                         div()
@@ -299,14 +300,14 @@ impl Fluxer {
                             .min_w_0()
                             .text_ellipsis()
                             .text_size(px(11.))
-                            .text_color(rgb(TEXT))
+                            .text_color(theme_color(TEXT))
                             .child(name),
                     )
                     .when(selected, |tile| {
                         tile.child(
                             div()
                                 .text_size(px(9.))
-                                .text_color(rgb(ACCENT))
+                                .text_color(theme_color(ACCENT))
                                 .child("Selected"),
                         )
                     })
@@ -324,7 +325,9 @@ impl Fluxer {
                                 "Mute this stream"
                             },
                         )
-                        .when(audio.muted, |button| button.text_color(rgb(0xe79a9e)))
+                        .when(audio.muted, |button| {
+                            button.text_color(theme_color(ThemeColor::Danger))
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.change_stream_audio(
@@ -340,7 +343,7 @@ impl Fluxer {
                             Icon::Stop,
                             "Stop watching this stream",
                         )
-                        .text_color(rgb(0xe79a9e))
+                        .text_color(theme_color(ThemeColor::Danger))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.watch_stream(stop_identity.clone(), false, cx);
@@ -448,7 +451,13 @@ impl Fluxer {
                             .items_center()
                             .justify_center()
                             .gap_3()
-                            .child(div().text_size(px(30.)).text_color(rgb(MUTED)).child("▣"))
+                            .text_color(rgb(0xe7e9ea))
+                            .child(
+                                div()
+                                    .text_size(px(30.))
+                                    .text_color(rgb(0xb0b9c1))
+                                    .child("▣"),
+                            )
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(if ended {
                                 "This stream has ended"
                             } else if stream_error.is_some() {
@@ -457,22 +466,25 @@ impl Fluxer {
                                 "Connecting to the stream…"
                             }))
                             .child(
-                                div().max_w(px(440.)).px_4().text_center().child(muted(
-                                    (if ended {
-                                        "You are still connected to voice."
-                                    } else if let Some(error) = stream_error {
-                                        error.as_str()
-                                    } else {
-                                        "Waiting for the first video frame."
-                                    })
-                                    .to_owned(),
-                                )),
+                                div().max_w(px(440.)).px_4().text_center().child(
+                                    muted(
+                                        (if ended {
+                                            "You are still connected to voice."
+                                        } else if let Some(error) = stream_error {
+                                            error.as_str()
+                                        } else {
+                                            "Waiting for the first video frame."
+                                        })
+                                        .to_owned(),
+                                    )
+                                    .text_color(rgb(0xb0b9c1)),
+                                ),
                             )
                             .when(stream_error.is_some(), |view| {
                                 view.child(
                                     quiet_button("retry-viewer-stream", "Retry stream")
-                                        .bg(rgb(ACCENT_FILL))
-                                        .text_color(rgb(ACCENT_INK))
+                                        .bg(theme_color(ACCENT_FILL))
+                                        .text_color(theme_color(ACCENT_INK))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.watch_stream(retry_identity.clone(), false, cx);
                                             this.watch_stream(retry_identity.clone(), true, cx);
@@ -498,7 +510,7 @@ impl Fluxer {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .child(
                 div()
                     .id("stream-viewer-controls")
@@ -515,11 +527,9 @@ impl Fluxer {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(div().size(px(6.)).rounded_full().bg(rgb(if ended {
-                                MUTED
-                            } else {
-                                0x6bc99d
-                            })))
+                            .child(div().size(px(6.)).rounded_full().bg(theme_color(
+                                if ended { MUTED } else { ThemeColor::Success },
+                            )))
                             .child(
                                 div()
                                     .flex_1()
@@ -550,7 +560,7 @@ impl Fluxer {
                                     view.child(
                                         div()
                                             .text_size(px(10.))
-                                            .text_color(rgb(MUTED))
+                                            .text_color(theme_color(MUTED))
                                             .child(format!("{} × {}", frame.width, frame.height)),
                                     )
                                 })
@@ -561,14 +571,14 @@ impl Fluxer {
                             .id("stream-layout-options")
                             .p(px(2.))
                             .rounded_md()
-                            .bg(rgb(SURFACE))
+                            .bg(theme_color(SURFACE))
                             .flex()
                             .items_center()
                             .gap_0()
                             .child(
                                 quiet_button("stream-layout-tiled", "Tile all")
                                     .when(self.viewer.layout == StreamLayout::Tiled, |button| {
-                                        button.bg(rgb(SELECTED)).text_color(rgb(TEXT))
+                                        button.bg(theme_color(SELECTED)).text_color(theme_color(TEXT))
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.viewer.layout = StreamLayout::Tiled;
@@ -578,7 +588,7 @@ impl Fluxer {
                             .child(
                                 quiet_button("stream-layout-main", "Main stage")
                                     .when(self.viewer.layout == StreamLayout::MainStage, |button| {
-                                        button.bg(rgb(SELECTED)).text_color(rgb(TEXT))
+                                        button.bg(theme_color(SELECTED)).text_color(theme_color(TEXT))
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.viewer.layout = StreamLayout::MainStage;
@@ -596,7 +606,7 @@ impl Fluxer {
                                 "Show chat"
                             },
                         )
-                        .when(self.viewer.chat_open, |view| view.text_color(rgb(ACCENT)))
+                        .when(self.viewer.chat_open, |view| view.text_color(theme_color(ACCENT)))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.viewer.chat_open = !this.viewer.chat_open;
                             cx.notify();
@@ -649,7 +659,7 @@ impl Fluxer {
                     )
                     .child(
                         icon_button("viewer-stop", Icon::Stop, "Stop watching")
-                            .text_color(rgb(0xe79a9e))
+                            .text_color(theme_color(ThemeColor::Danger))
                             .on_click(cx.listener(|this, _, _, cx| this.stop_focused_stream(cx))),
                     ),
             )
@@ -693,7 +703,7 @@ impl Fluxer {
                                         .gap_2()
                                         .px_3()
                                         .py_2()
-                                        .bg(rgb(PANEL))
+                                        .bg(theme_color(PANEL))
                                         .children(strip_streams.iter().enumerate().map(
                                             |(index, identity)| {
                                                 let name = self.stream_name(identity);
@@ -719,7 +729,7 @@ impl Fluxer {
                                                     .rounded_md()
                                                     .overflow_hidden()
                                                     .border_2()
-                                                    .border_color(rgb(if active {
+                                                    .border_color(theme_color(if active {
                                                         ACCENT
                                                     } else {
                                                         BORDER
@@ -768,11 +778,14 @@ impl Fluxer {
                                                                     .frames
                                                                     .contains_key(&identity),
                                                                 |view| {
-                                                                    view.child(muted(if watching {
-                                                                        "Loading…"
-                                                                    } else {
-                                                                        "Watch stream"
-                                                                    }))
+                                                                    view.child(
+                                                                        muted(if watching {
+                                                                            "Loading…"
+                                                                        } else {
+                                                                            "Watch stream"
+                                                                        })
+                                                                        .text_color(rgb(0xb0b9c1)),
+                                                                    )
                                                                 },
                                                             ),
                                                     )
@@ -835,7 +848,7 @@ impl Fluxer {
                                                             .text_center()
                                                             .text_ellipsis()
                                                             .text_size(px(10.))
-                                                            .text_color(rgb(MUTED))
+                                                            .text_color(theme_color(MUTED))
                                                             .child(name.clone())
                                                             .when_some(*user_id,|view,id|self.profile_trigger(view,self.profile_user(id,name),voice_guild,false,cx)),
                                                     )
@@ -852,7 +865,7 @@ impl Fluxer {
                                 .min_w_0()
                                 .min_h_0()
                                 .border_l_1()
-                                .border_color(rgb(BORDER))
+                                .border_color(theme_color(BORDER))
                                 .when(!narrow, |view| view.w(px(340.)).h_full().flex_shrink_0())
                                 .when(narrow, |view| {
                                     view.w_full()
@@ -873,7 +886,7 @@ impl Fluxer {
                     .items_center()
                     .gap_2()
                     .border_t_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(
                         icon_button(
                             "stream-audio-mute",
@@ -888,7 +901,7 @@ impl Fluxer {
                                 "Mute stream audio"
                             },
                         )
-                        .when(audio.muted, |view| view.text_color(rgb(0xe79a9e)))
+                        .when(audio.muted, |view| view.text_color(theme_color(ThemeColor::Danger)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.change_stream_audio(
                                 mute_identity.clone(),
@@ -915,7 +928,7 @@ impl Fluxer {
                     .child(
                         div()
                             .text_size(px(11.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(format!("{:.0}%", audio.gain * 100.)),
                     )
                     .child(div().flex_1())
@@ -923,7 +936,7 @@ impl Fluxer {
                         view.child(
                             div()
                                 .text_size(px(11.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child("Offline preview"),
                         )
                     })
@@ -943,7 +956,7 @@ impl Fluxer {
                                 },
                             )
                             .when(self.state.voice.muted, |view| {
-                                view.text_color(rgb(0xe79a9e))
+                                view.text_color(theme_color(ThemeColor::Danger))
                             })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.command(Command::SetMute(!this.state.voice.muted), cx)
@@ -964,7 +977,7 @@ impl Fluxer {
                                 },
                             )
                             .when(self.state.voice.deafened, |view| {
-                                view.text_color(rgb(0xe79a9e))
+                                view.text_color(theme_color(ThemeColor::Danger))
                             })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.command(Command::SetDeaf(!this.state.voice.deafened), cx)
@@ -972,7 +985,7 @@ impl Fluxer {
                         )
                         .child(
                             icon_button("viewer-leave", Icon::PhoneOff, "Disconnect from voice")
-                                .text_color(rgb(0xe79a9e))
+                                .text_color(theme_color(ThemeColor::Danger))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.clear_viewer(cx);
                                     this.pane = Pane::Chat;

@@ -48,15 +48,22 @@ impl Fluxer {
                     .ml_4()
                     .border_1()
                     .border_color(transparent_black())
-                    .focus(|style| style.bg(rgb(0x3c454d)).border_color(rgb(TEXT)))
-                    .bg(rgb(if self.state.selected_channel == Some(id) {
-                        0x334754
+                    .focus(|style| {
+                        style
+                            .bg(theme_color(HOVER))
+                            .border_color(theme_color(ThemeColor::Focus))
+                    })
+                    .bg(theme_color(if self.state.selected_channel == Some(id) {
+                        SELECTED
                     } else {
                         PANEL
                     }))
                     .when(
                         self.state.is_unread(id) && !self.channel_notifications_muted(thread),
-                        |view| view.text_color(rgb(TEXT)).font_weight(FontWeight::SEMIBOLD),
+                        |view| {
+                            view.text_color(theme_color(TEXT))
+                                .font_weight(FontWeight::SEMIBOLD)
+                        },
                     )
                     .child(
                         div()

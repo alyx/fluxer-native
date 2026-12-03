@@ -445,9 +445,9 @@ impl Fluxer {
             .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .border_1()
-            .border_color(rgb(0x3c454d))
+            .border_color(theme_color(CONTROL_BORDER))
             .shadow_lg()
             .flex()
             .flex_col()
@@ -460,7 +460,7 @@ impl Fluxer {
                     .justify_between()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(heading(
                         if matches!(
                             step,
@@ -509,7 +509,7 @@ impl Fluxer {
             InviteStep::ManageList(guild, invites) => {
                 let guild = *guild;
                 let invites = invites.clone();
-                card = card.child(div().text_color(rgb(MUTED)).child("To create an invite, use a channel’s invite button. Use the arrow keys to select an invite and Enter to revoke it."));
+                card = card.child(div().text_color(theme_color(MUTED)).child("To create an invite, use a channel’s invite button. Use the arrow keys to select an invite and Enter to revoke it."));
                 if invites.is_empty() {
                     card = card.child("No active invites.");
                 }
@@ -546,7 +546,7 @@ impl Fluxer {
                             .justify_between()
                             .gap_2()
                             .border_b_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(theme_color(BORDER))
                             .child(if index == self.invite_ui.selected {
                                 format!("› {details}")
                             } else {
@@ -635,7 +635,7 @@ impl Fluxer {
                     card = card.child(
                         div()
                             .text_size(px(13.))
-                            .text_color(rgb(0xffa9b5))
+                            .text_color(theme_color(ThemeColor::Danger))
                             .child(message.clone()),
                     );
                 }
@@ -653,7 +653,8 @@ impl Fluxer {
                             !loading && !self.invite_ui.input.read(cx).content.trim().is_empty(),
                             |button| {
                                 button
-                                    .bg(rgb(ACCENT_FILL))
+                                    .bg(theme_color(ACCENT_FILL))
+                                    .text_color(theme_color(ACCENT_INK))
                                     .on_click(cx.listener(|this, _, _, cx| this.invite_action(cx)))
                             },
                         ),
@@ -713,7 +714,7 @@ impl Fluxer {
                         div()
                             .p_3()
                             .rounded_md()
-                            .bg(rgb(RAIL))
+                            .bg(theme_color(RAIL))
                             .child(
                                 div()
                                     .text_size(px(17.))
@@ -747,7 +748,8 @@ impl Fluxer {
                             )))
                             .child(
                                 button("accept-invite", action)
-                                    .bg(rgb(ACCENT_FILL))
+                                    .bg(theme_color(ACCENT_FILL))
+                                    .text_color(theme_color(ACCENT_INK))
                                     .on_click(cx.listener(|this, _, _, cx| this.invite_action(cx))),
                             ),
                     );

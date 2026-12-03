@@ -342,12 +342,12 @@ impl Fluxer {
                                                 .w(px(180.))
                                                 .rounded_md()
                                                 .overflow_hidden()
-                                                .bg(rgb(PANEL))
+                                                .bg(theme_color(PANEL))
                                                 .border_1()
-                                                .border_color(rgb(if failed {
-                                                    0xa54c62
+                                                .border_color(theme_color(if failed {
+                                                    ThemeColor::Danger
                                                 } else {
-                                                    0x3c454d
+                                                    CONTROL_BORDER
                                                 }))
                                                 .flex()
                                                 .flex_col()
@@ -385,14 +385,19 @@ impl Fluxer {
                                                 )
                                                 .when(!failed, |view| {
                                                     view.child(
-                                                        div().h(px(2.)).bg(rgb(0x1c2024)).child(
-                                                            div()
-                                                                .h_full()
-                                                                .w(relative(
-                                                                    stage.progress.clamp(0., 1.),
-                                                                ))
-                                                                .bg(rgb(ACCENT)),
-                                                        ),
+                                                        div()
+                                                            .h(px(2.))
+                                                            .bg(theme_color(SURFACE))
+                                                            .child(
+                                                                div()
+                                                                    .h_full()
+                                                                    .w(relative(
+                                                                        stage
+                                                                            .progress
+                                                                            .clamp(0., 1.),
+                                                                    ))
+                                                                    .bg(theme_color(ACCENT)),
+                                                            ),
                                                     )
                                                 })
                                         })),
@@ -410,7 +415,11 @@ impl Fluxer {
                                             .flex_1()
                                             .min_w_0()
                                             .text_size(px(11.))
-                                            .text_color(rgb(if failed { 0xf18ca2 } else { MUTED }))
+                                            .text_color(theme_color(if failed {
+                                                ThemeColor::Danger
+                                            } else {
+                                                MUTED
+                                            }))
                                             .child(status),
                                     )
                                     .when(failed, |view| {

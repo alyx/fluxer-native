@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "examples.blurple",
+  "name": "Blurple",
+  "extends": "dark",
+  "colors": {
+    "background": "#313338",
+    "panel": "#2b2d31",
+    "rail": "#1e1f22",
+    "surface": "#383a40",
+    "border": "#505361",
+    "control_border": "#969ba8",
+    "hover": "#404249",
+    "selected": "#41465f",
+    "accent": "#b7bdff",
+    "accent_fill": "#5865f2",
+    "accent_ink": "#ffffff",
+    "text": "#f2f3f5",
+    "muted": "#cad0db",
+    "danger": "#ffb1b6",
+    "danger_background": "#55313b",
+    "warning": "#f6d38d",
+    "warning_background": "#4b3c2b",
+    "success": "#8ce0b8",
+    "success_background": "#294335",
+    "mention_background": "#454366",
+    "mention_border": "#a9a8ef",
+    "code_background": "#202126",
+    "focus": "#a5adff"
+  }
+}

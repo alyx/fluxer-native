@@ -497,8 +497,8 @@ impl Fluxer {
             .items_center()
             .rounded_md()
             .border_1()
-            .border_color(rgb(0x3c454d))
-            .bg(rgb(0x2b3238))
+            .border_color(theme_color(CONTROL_BORDER))
+            .bg(theme_color(SURFACE))
             .shadow_md()
             .invisible()
             .group_hover(group, |style| style.visible())
@@ -570,9 +570,9 @@ impl Fluxer {
                         .max_w(window.viewport_size().width - px(32.))
                         .p_5()
                         .rounded_lg()
-                        .bg(rgb(PANEL))
+                        .bg(theme_color(PANEL))
                         .border_1()
-                        .border_color(rgb(0x3c454d))
+                        .border_color(theme_color(CONTROL_BORDER))
                         .shadow_lg()
                         .capture_key_down(cx.listener(
                             move |this, event: &KeyDownEvent, window, cx| {
@@ -630,7 +630,7 @@ impl Fluxer {
                             div()
                                 .mt_2()
                                 .text_sm()
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child("This message will be permanently deleted."),
                         )
                         .child(
@@ -638,7 +638,7 @@ impl Fluxer {
                                 .my_4()
                                 .p_3()
                                 .rounded_md()
-                                .bg(rgb(BG))
+                                .bg(theme_color(BG))
                                 .text_sm()
                                 .max_h(px(120.))
                                 .overflow_hidden()
@@ -659,8 +659,8 @@ impl Fluxer {
                                 .child(
                                     quiet_button("confirm-message-delete", "Delete")
                                         .track_focus(&self.message_actions.delete_confirm_focus)
-                                        .bg(rgb(0xa43c4b))
-                                        .text_color(rgb(0xffffff))
+                                        .bg(theme_color(ThemeColor::DangerBackground))
+                                        .text_color(theme_color(ThemeColor::Danger))
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.confirm_message_delete(window, cx);
                                         })),
@@ -688,13 +688,13 @@ impl Fluxer {
                 .rounded_md()
                 .cursor_pointer()
                 .text_size(px(13.))
-                .text_color(rgb(if action == MessageAction::Delete {
-                    0xef9b9f
+                .text_color(theme_color(if action == MessageAction::Delete {
+                    ThemeColor::Danger
                 } else {
                     TEXT
                 }))
-                .when(index == menu.selected, |row| row.bg(rgb(0x303940)))
-                .hover(|row| row.bg(rgb(0x303940)))
+                .when(index == menu.selected, |row| row.bg(theme_color(HOVER)))
+                .hover(|row| row.bg(theme_color(HOVER)))
                 .child(icon(action.icon(), 16.))
                 .child(
                     if action == MessageAction::Copy && menu.selected_text.is_some() {
@@ -732,8 +732,8 @@ impl Fluxer {
             .p_1()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(0x3c454d))
-            .bg(rgb(PANEL))
+            .border_color(theme_color(CONTROL_BORDER))
+            .bg(theme_color(PANEL))
             .shadow_lg()
             .on_mouse_down_out(
                 cx.listener(|this, _, window, cx| this.dismiss_message_actions(window, cx)),

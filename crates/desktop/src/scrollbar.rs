@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A narrow, always discoverable scrollbar for scrolling divs and lists.
+use crate::{ThemeColor, theme_color};
 use gpui::{prelude::*, *};
 use std::{cell::Cell, rc::Rc};
 
@@ -218,10 +219,10 @@ impl Element for Scrollbar {
         window.paint_quad(
             fill(
                 thumb_bounds,
-                rgb(if hovered || active {
-                    0x777080
+                theme_color(if hovered || active {
+                    ThemeColor::Muted
                 } else {
-                    0x4b4556
+                    ThemeColor::ControlBorder
                 }),
             )
             .corner_radii(px(3.)),

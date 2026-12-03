@@ -656,7 +656,7 @@ impl Fluxer {
         use crate::controls::toggle;
         div().flex().flex_col().gap_3().child(heading("Notifications"))
             .children([("desktop","Desktop notifications",self.native_notifications.preferences.desktop),("sound","Message sounds",self.native_notifications.preferences.sound),("privacy","Hide notification message previews",self.native_notifications.preferences.hide_preview)].into_iter().map(|(id,label,enabled)|div().flex().items_center().gap_3().child(div().flex_1().child(label)).child(toggle(id,enabled,label).on_click(cx.listener(move|this,_,_,cx|{match id{"desktop"=>this.native_notifications.preferences.desktop= !enabled,"sound"=>this.native_notifications.preferences.sound= !enabled ,_=>this.native_notifications.preferences.hide_preview= !enabled};this.native_notifications.save();cx.notify();})))))
-            .when_some(self.native_notifications.status.clone(),|view,error|view.child(div().text_size(px(12.)).text_color(rgb(0xf0a1b5)).child(error)))
+            .when_some(self.native_notifications.status.clone(),|view,error|view.child(div().text_size(px(12.)).text_color(theme_color(ThemeColor::Danger)).child(error)))
             .child(muted("Only new messages notify. Do Not Disturb, muted channels and message notification settings apply.")).into_any_element()
     }
 }

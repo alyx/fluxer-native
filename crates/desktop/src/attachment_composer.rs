@@ -329,7 +329,7 @@ impl Fluxer {
                                 .flex_1()
                                 .min_w_0()
                                 .text_size(px(11.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child("Sending attachments…"),
                         )
                         .child(
@@ -413,9 +413,13 @@ impl Fluxer {
                             .flex_shrink_0()
                             .rounded_lg()
                             .overflow_hidden()
-                            .bg(rgb(PANEL))
+                            .bg(theme_color(PANEL))
                             .border_1()
-                            .border_color(rgb(if retry { 0xa54c62 } else { BORDER }))
+                            .border_color(theme_color(if retry {
+                                ThemeColor::Danger
+                            } else {
+                                BORDER
+                            }))
                             .flex()
                             .flex_col()
                             .child(
@@ -423,7 +427,7 @@ impl Fluxer {
                                     .relative()
                                     .h(px(if compact { 50. } else { 76. }))
                                     .flex_shrink_0()
-                                    .bg(rgb(0x1c2024))
+                                    .bg(theme_color(BG))
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -439,7 +443,7 @@ impl Fluxer {
                                                 .items_center()
                                                 .justify_center()
                                                 .gap_1()
-                                                .text_color(rgb(MUTED))
+                                                .text_color(theme_color(MUTED))
                                                 .child(icon(
                                                     if spoiler { Icon::EyeOff } else { Icon::File },
                                                     if compact { 20. } else { 28. },
@@ -466,7 +470,7 @@ impl Fluxer {
                                                     spoiler_label,
                                                 )
                                                 .size(px(24.))
-                                                .bg(rgba(0x1c2024ee))
+                                                .bg(theme_alpha(BG, 0.93))
                                                 .opacity(0.55)
                                                 .group_hover("staged-attachment", move |style| {
                                                     style.opacity(if frozen { 0.4 } else { 1. })
@@ -495,7 +499,7 @@ impl Fluxer {
                                                         ),
                                                     )
                                                     .size(px(24.))
-                                                    .bg(rgba(0x1c2024ee))
+                                                    .bg(theme_alpha(BG, 0.93))
                                                     .opacity(0.55)
                                                     .group_hover("staged-attachment", |style| {
                                                         style.opacity(1.)
@@ -514,8 +518,8 @@ impl Fluxer {
                                                         retry_label,
                                                     )
                                                     .size(px(24.))
-                                                    .bg(rgba(0x1c2024ee))
-                                                    .text_color(rgb(ACCENT))
+                                                    .bg(theme_alpha(BG, 0.93))
+                                                    .text_color(theme_color(ACCENT))
                                                     .on_click(cx.listener(move |this, _, _, cx| {
                                                         cx.stop_propagation();
                                                         this.attachment_retry(channel, id, cx);
@@ -529,7 +533,7 @@ impl Fluxer {
                                                     format!("Remove {}", stage.filename),
                                                 )
                                                 .size(px(24.))
-                                                .bg(rgba(0x1c2024ee))
+                                                .bg(theme_alpha(BG, 0.93))
                                                 .opacity(0.55)
                                                 .group_hover("staged-attachment", |style| {
                                                     style.opacity(1.)
@@ -554,7 +558,11 @@ impl Fluxer {
                                     .px_2()
                                     .pb_1()
                                     .text_size(px(10.))
-                                    .text_color(rgb(if retry { 0xf0a1b5 } else { MUTED }))
+                                    .text_color(theme_color(if retry {
+                                        ThemeColor::Danger
+                                    } else {
+                                        MUTED
+                                    }))
                                     .text_ellipsis()
                                     .child(
                                         if stage.status == AttachmentStatus::Staged
@@ -572,25 +580,32 @@ impl Fluxer {
                                         .px_2()
                                         .pb_1()
                                         .text_size(px(10.))
-                                        .text_color(rgb(0xf0a1b5))
+                                        .text_color(theme_color(ThemeColor::Danger))
                                         .text_ellipsis()
                                         .child(error.clone()),
                                 )
                             })
-                            .child(div().mt_auto().h(px(3.)).w_full().bg(rgb(BORDER)).when(
-                                matches!(
-                                    stage.status,
-                                    AttachmentStatus::Uploading | AttachmentStatus::Sending
-                                ),
-                                |view| {
-                                    view.child(
-                                        div()
-                                            .h_full()
-                                            .w(relative(safe_progress(stage.progress)))
-                                            .bg(rgb(ACCENT)),
-                                    )
-                                },
-                            ))
+                            .child(
+                                div()
+                                    .mt_auto()
+                                    .h(px(3.))
+                                    .w_full()
+                                    .bg(theme_color(BORDER))
+                                    .when(
+                                        matches!(
+                                            stage.status,
+                                            AttachmentStatus::Uploading | AttachmentStatus::Sending
+                                        ),
+                                        |view| {
+                                            view.child(
+                                                div()
+                                                    .h_full()
+                                                    .w(relative(safe_progress(stage.progress)))
+                                                    .bg(theme_color(ACCENT)),
+                                            )
+                                        },
+                                    ),
+                            )
                     })),
             )
             .into_any_element()

@@ -257,7 +257,7 @@ impl Fluxer {
                 div()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -276,7 +276,7 @@ impl Fluxer {
             .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
-            .bg(rgb(PANEL))
+            .bg(theme_color(PANEL))
             .flex()
             .flex_col()
             .gap_3()
@@ -286,7 +286,7 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .text_size(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Channel webhooks"),
@@ -306,7 +306,11 @@ impl Fluxer {
                 }
             };
             if let Some(error) = &self.webhooks_ui.error {
-                panel = panel.child(div().text_color(rgb(0xe15059)).child(error.clone()));
+                panel = panel.child(
+                    div()
+                        .text_color(theme_color(ThemeColor::Danger))
+                        .child(error.clone()),
+                );
             }
             panel = panel.child(
                 div()
@@ -338,7 +342,11 @@ impl Fluxer {
         } else {
             if let Some(error) = &self.webhooks_ui.error {
                 panel = panel
-                    .child(div().text_color(rgb(0xe15059)).child(error.clone()))
+                    .child(
+                        div()
+                            .text_color(theme_color(ThemeColor::Danger))
+                            .child(error.clone()),
+                    )
                     .child(
                         crate::controls::quiet_button("webhooks-retry", "Refresh")
                             .on_click(cx.listener(|this, _, _, cx| this.fetch_webhooks(cx))),

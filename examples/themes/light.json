@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "examples.light",
+  "name": "Light",
+  "extends": "dark",
+  "colors": {
+    "background": "#ffffff",
+    "panel": "#f3f5f8",
+    "rail": "#e7ebf1",
+    "surface": "#ffffff",
+    "border": "#c1cad6",
+    "control_border": "#6d7c90",
+    "hover": "#e5eaf2",
+    "selected": "#dce7fa",
+    "accent": "#264fa1",
+    "accent_fill": "#315bb4",
+    "accent_ink": "#ffffff",
+    "text": "#1c2633",
+    "muted": "#49596c",
+    "danger": "#a32238",
+    "danger_background": "#fce8ec",
+    "warning": "#70450e",
+    "warning_background": "#fff1d7",
+    "success": "#146044",
+    "success_background": "#dff5e8",
+    "mention_background": "#eee5fa",
+    "mention_border": "#7655a5",
+    "focus": "#315bb4"
+  }
+}

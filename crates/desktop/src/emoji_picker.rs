@@ -174,8 +174,8 @@ impl Fluxer {
         let visible = self.emoji_picker.visible_cells.clone();
         let count = choices.len();
         let popup = div().id("emoji-popover")
-            .occlude().flex().flex_col().overflow_hidden().rounded_lg().border_1().border_color(rgb(0x3c454d))
-            .bg(rgb(PANEL)).shadow_lg()
+            .occlude().flex().flex_col().overflow_hidden().rounded_lg().border_1().border_color(theme_color(ThemeColor::Border))
+            .bg(theme_color(PANEL)).shadow_lg()
             .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 // Let the trigger's own click toggle the picker, instead of
                 // closing on mouse-down and reopening on click.
@@ -194,10 +194,10 @@ impl Fluxer {
                     this.close_emoji_focus(window, cx);
                 }))))
             .child(div().flex_1().min_h_0().flex()
-                .child(div().id("emoji-category-rail").w(px(44.)).flex_shrink_0().overflow_y_scroll().py_1().flex().flex_col().items_center().gap_1().bg(rgb(0x1c2024))
+                .child(div().id("emoji-category-rail").w(px(44.)).flex_shrink_0().overflow_y_scroll().py_1().flex().flex_col().items_center().gap_1().bg(theme_color(ThemeColor::Rail))
                     .children(chat_helpers::categories().into_iter().enumerate().map(|(index, category)| {
-                        button_base(("emoji-category",index)).child(self.unicode_art(category_glyph(category),20.,cx)).size(px(34.)).p_0().flex().items_center().justify_center().bg(rgb(0x1c2024)).text_size(px(20.)).line_height(relative(1.))
-                            .when(self.emoji_category == category, |view| view.bg(rgb(0x334754)))
+                        button_base(("emoji-category",index)).child(self.unicode_art(category_glyph(category),20.,cx)).size(px(34.)).p_0().flex().items_center().justify_center().bg(theme_color(ThemeColor::Rail)).text_size(px(20.)).line_height(relative(1.))
+                            .when(self.emoji_category == category, |view| view.bg(theme_color(ThemeColor::Selected)))
                             .tooltip(move |_, cx| cx.new(|_| PickerTooltip(category_label(category))).into())
                             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                                 if *hovered && this.emoji_picker.hovered.is_some() { this.emoji_picker.hovered = None; cx.notify(); }
@@ -209,13 +209,13 @@ impl Fluxer {
                 .child(div().flex_1().min_w_0().min_h_0().flex().flex_col().px_2()
                     .child(self.emoji_search.clone())
                     .child(div().h(px(30.)).flex_shrink_0().flex().items_center().gap_1()
-                        .child(div().mr_1().text_size(px(11.)).text_color(rgb(MUTED)).child("Tone"))
+                        .child(div().mr_1().text_size(px(11.)).text_color(theme_color(MUTED)).child("Tone"))
                         .children(["", "🏻", "🏼", "🏽", "🏾", "🏿"].into_iter().enumerate().map(|(index,tone)| {
-                            button_base(("emoji-tone",index)).child(self.unicode_art(&format!("✋{tone}"),20.,cx)).tooltip(move |_, cx| cx.new(|_| PickerTooltip(["Default tone", "Light tone", "Medium light tone", "Medium tone", "Medium dark tone", "Dark tone"][index])).into()).size(px(28.)).p_0().flex().items_center().justify_center().bg(rgb(PANEL)).text_size(px(20.)).line_height(relative(1.))
-                                .when(self.emoji_picker.tone.as_deref().unwrap_or("") == tone, |view| view.bg(rgb(0x334754)))
+                            button_base(("emoji-tone",index)).child(self.unicode_art(&format!("✋{tone}"),20.,cx)).tooltip(move |_, cx| cx.new(|_| PickerTooltip(["Default tone", "Light tone", "Medium light tone", "Medium tone", "Medium dark tone", "Dark tone"][index])).into()).size(px(28.)).p_0().flex().items_center().justify_center().bg(theme_color(PANEL)).text_size(px(20.)).line_height(relative(1.))
+                                .when(self.emoji_picker.tone.as_deref().unwrap_or("") == tone, |view| view.bg(theme_color(ThemeColor::Selected)))
                                 .on_click(cx.listener(move |this, _, _, cx| { this.emoji_picker.tone = (!tone.is_empty()).then(||tone.to_owned()); this.refresh_emoji_results(cx); }))
                         })))
-                    .child(div().h(px(24.)).flex_shrink_0().text_size(px(11.)).text_color(rgb(MUTED)).font_weight(FontWeight::SEMIBOLD)
+                    .child(div().h(px(24.)).flex_shrink_0().text_size(px(11.)).text_color(theme_color(MUTED)).font_weight(FontWeight::SEMIBOLD)
                         .child(format!("{} · {}", if self.emoji_search.read(cx).content.is_empty() { category_label(&self.emoji_category) } else { "Search results" }, count)))
                     .when(count > 0, |view| view.child(uniform_list("emoji-virtual-grid", rows, cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
                         let visible = range.len()*COLUMNS;
@@ -225,8 +225,8 @@ impl Fluxer {
                                 .children((row*COLUMNS..((row+1)*COLUMNS).min(this.emoji_picker.choices.len())).map(|index| {
                                     let choice = this.emoji_picker.choices[index].clone();
                                     let mut tile = div().id(SharedString::from(choice.key.clone())).size(px(CELL)).flex_shrink_0().flex().items_center().justify_center().rounded_md().cursor_pointer().text_size(px(28.)).line_height(relative(1.))
-                                        .when(index == this.emoji_index, |view| view.bg(rgb(0x334754)))
-                                        .hover(|style| style.bg(rgb(0x303940)));
+                                        .when(index == this.emoji_index, |view| view.bg(theme_color(ThemeColor::Selected)))
+                                        .hover(|style| style.bg(theme_color(ThemeColor::Hover)));
                                     tile = tile.child(this.emoji_art(&choice,28.,cx));
                                     tile.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                                         if *hovered && this.emoji_picker.hovered != Some(index) { this.emoji_picker.hovered=Some(index); cx.notify(); }
@@ -234,11 +234,11 @@ impl Fluxer {
                                 }))
                         }).collect::<Vec<_>>()
                     })).track_scroll(self.emoji_scroll.clone()).flex_1().min_h_0().w_full()))
-                    .when(count == 0, |view| view.child(div().flex_1().min_h_0().flex().items_center().justify_center().text_color(rgb(MUTED)).child("No matching emoji")))))
-            .child(div().h(px(52.)).flex_shrink_0().border_t_1().border_color(rgb(0x3c454d)).px_3().flex().items_center().gap_3()
+                    .when(count == 0, |view| view.child(div().flex_1().min_h_0().flex().items_center().justify_center().text_color(theme_color(MUTED)).child("No matching emoji")))))
+            .child(div().h(px(52.)).flex_shrink_0().border_t_1().border_color(theme_color(ThemeColor::Border)).px_3().flex().items_center().gap_3()
                 .when_some(preview, |view, choice| view.child(self.emoji_art(choice,32.,cx)).child(div().flex_1().min_w_0().flex().flex_col()
                     .child(div().text_size(px(13.)).text_ellipsis().child(format!(":{}:",choice.name)))
-                    .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(if choice.animated { "Animated community emoji" } else if choice.id.is_some() { "Community emoji" } else { category_label(&choice.category) })))))
+                    .child(div().text_size(px(11.)).text_color(theme_color(MUTED)).child(if choice.animated { "Animated community emoji" } else if choice.id.is_some() { "Community emoji" } else { category_label(&choice.category) })))))
             .child(canvas(|_,_,_|{}, move |_,_,_,_| {
                 if perf && !painted.replace(true) { eprintln!("emoji_perf first_paint_ms={:.3} prepare_ms={prepared_ms:.3} cached_choices={count} max_visible_cells={}",opened.elapsed().as_secs_f64()*1000.,visible.get()); }
             }).absolute().size_full());
@@ -288,7 +288,7 @@ impl Fluxer {
             return div()
                 .size(px(size))
                 .rounded_md()
-                .bg(rgb(0x334754))
+                .bg(theme_color(ThemeColor::Selected))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -338,8 +338,8 @@ impl Render for PickerTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(0x1c2024))
-            .text_color(rgb(TEXT))
+            .bg(theme_color(ThemeColor::Rail))
+            .text_color(theme_color(TEXT))
             .text_size(px(12.))
             .child(self.0)
     }

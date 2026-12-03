@@ -258,7 +258,7 @@ impl Fluxer {
                     .w(px(492.))
                     .p_5()
                     .rounded_lg()
-                    .bg(rgb(PANEL))
+                    .bg(theme_color(PANEL))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -307,10 +307,10 @@ impl Fluxer {
                             .gap_2()
                             .child(
                                 quiet_button("relationship-cancel", "Cancel")
-                                    .bg(rgb(if !self.friends_ui.selected {
-                                        0x36434a
+                                    .bg(theme_color(if !self.friends_ui.selected {
+                                        SELECTED
                                     } else {
-                                        0x30383f
+                                        SURFACE
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_relationship_confirmation(window, cx)
@@ -318,11 +318,13 @@ impl Fluxer {
                             )
                             .child(
                                 quiet_button("relationship-confirm", title)
-                                    .bg(rgb(if self.friends_ui.selected {
-                                        0xe15059
-                                    } else {
-                                        0xc43b45
-                                    }))
+                                    .bg(theme_color(ThemeColor::DangerBackground))
+                                    .text_color(theme_color(ThemeColor::Danger))
+                                    .when(self.friends_ui.selected, |button| {
+                                        button
+                                            .border_1()
+                                            .border_color(theme_color(ThemeColor::Danger))
+                                    })
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.accept_relationship_confirmation(window, cx)
                                     })),
@@ -382,7 +384,7 @@ impl Fluxer {
             body = body.child(
                 div()
                     .py_8()
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child("No people to show here."),
             );
         }
@@ -446,7 +448,7 @@ impl Fluxer {
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .text_size(px(14.))
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child(label),
                 );
             let identity = if browsing_friend {
@@ -455,8 +457,8 @@ impl Fluxer {
                     .cursor_pointer()
                     .focusable()
                     .tab_stop(true)
-                    .hover(|row| row.bg(rgb(HOVER)))
-                    .focus(|row| row.bg(rgb(SELECTED)))
+                    .hover(|row| row.bg(theme_color(HOVER)))
+                    .focus(|row| row.bg(theme_color(SELECTED)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_friend_dm(id, window, cx);
                     }))
@@ -569,7 +571,7 @@ impl Fluxer {
             body = body.child(
                 div()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .flex()
                     .flex_col()
                     .child(
@@ -586,7 +588,7 @@ impl Fluxer {
                                 .px_2()
                                 .pb_2()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xf2b8b5))
+                                .text_color(theme_color(ThemeColor::Danger))
                                 .child(detail),
                         )
                     }),
@@ -606,7 +608,7 @@ impl Fluxer {
                     .items_center()
                     .gap_3()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(div().font_weight(FontWeight::BOLD).child("Friends"))
                     .when(!self.demo, |row| {
                         row.child(
@@ -678,7 +680,7 @@ impl Fluxer {
                     .flex()
                     .gap_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .children(
                         [
                             (Filter::Online, "Online"),
@@ -693,7 +695,7 @@ impl Fluxer {
                                 label,
                             )
                             .border_b_1()
-                            .border_color(rgb(if filter == value { ACCENT } else { BG }))
+                            .border_color(theme_color(if filter == value { ACCENT } else { BG }))
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.friends_ui.filter = value;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A compact single-choice control with a window-fitted, scrollable popup.
+use crate::{CONTROL_BORDER, HOVER, PANEL, SURFACE, theme_color};
 use gpui::{prelude::*, *};
 use std::{
     cell::Cell,
@@ -292,14 +293,14 @@ impl Render for Dropdown {
                     .gap_3()
                     .rounded_md()
                     .border_1()
-                    .border_color(rgb(0x3c454d))
-                    .bg(rgb(0x2b3238))
+                    .border_color(theme_color(CONTROL_BORDER))
+                    .bg(theme_color(SURFACE))
                     .text_size(px(13.))
                     .cursor_pointer()
                     .key_context("Dropdown")
                     .track_focus(&self.focus)
-                    .focus(|style| style.border_color(rgb(super::ACCENT)))
-                    .hover(|style| style.bg(rgb(0x303940)))
+                    .focus(|style| style.border_color(theme_color(crate::ThemeColor::Focus)))
+                    .hover(|style| style.bg(theme_color(HOVER)))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                         // Enter/Space also synthesize a GPUI click. key_down
@@ -325,11 +326,11 @@ impl Render for Dropdown {
                         .size_full(),
                     )
                     .child(div().flex_1().min_w_0().text_ellipsis().child(text))
-                    .child(div().text_color(rgb(super::MUTED)).child(if self.open {
-                        "▴"
-                    } else {
-                        "▾"
-                    }))
+                    .child(
+                        div()
+                            .text_color(theme_color(super::MUTED))
+                            .child(if self.open { "▴" } else { "▾" }),
+                    )
                     .when(self.open, |view| {
                         let bounds = bounds.get();
                         view.child(
@@ -350,8 +351,8 @@ impl Render for Dropdown {
                                                 .p_1()
                                                 .rounded_md()
                                                 .border_1()
-                                                .border_color(rgb(0x3c454d))
-                                                .bg(rgb(0x242a2f))
+                                                .border_color(theme_color(CONTROL_BORDER))
+                                                .bg(theme_color(PANEL))
                                                 .shadow_lg()
                                                 .on_mouse_down_out(cx.listener(
                                                     |this, event: &MouseDownEvent, _, cx| {
@@ -379,16 +380,22 @@ impl Render for Dropdown {
                                                             .rounded_sm()
                                                             .cursor_pointer()
                                                             .text_size(px(13.))
-                                                            .bg(rgb(if index == self.highlighted {
-                                                                0x303940
-                                                            } else {
-                                                                0x242a2f
-                                                            }))
-                                                            .hover(|style| style.bg(rgb(0x303940)))
+                                                            .bg(theme_color(
+                                                                if index == self.highlighted {
+                                                                    HOVER
+                                                                } else {
+                                                                    PANEL
+                                                                },
+                                                            ))
+                                                            .hover(|style| {
+                                                                style.bg(theme_color(HOVER))
+                                                            })
                                                             .child(
                                                                 div()
                                                                     .w(px(16.))
-                                                                    .text_color(rgb(super::ACCENT))
+                                                                    .text_color(theme_color(
+                                                                        super::ACCENT,
+                                                                    ))
                                                                     .child(if selected {
                                                                         "✓"
                                                                     } else {
@@ -426,7 +433,7 @@ impl Render for Dropdown {
                                                                         .font_weight(
                                                                             FontWeight::SEMIBOLD,
                                                                         )
-                                                                        .text_color(rgb(
+                                                                        .text_color(theme_color(
                                                                             super::MUTED,
                                                                         ))
                                                                         .child(*header),

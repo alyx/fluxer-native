@@ -633,7 +633,7 @@ impl Fluxer {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(BG))
+            .bg(theme_color(BG))
             .child(
                 div()
                     .h(px(48.))
@@ -643,7 +643,7 @@ impl Fluxer {
                     .items_center()
                     .gap_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(
                         div()
                             .flex_1()
@@ -663,7 +663,7 @@ impl Fluxer {
                     .px_4()
                     .py_2()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child("Cached conversation preview"),
             );
         let mut list = div()
@@ -679,7 +679,7 @@ impl Fluxer {
             list = list.child(
                 div()
                     .py_3()
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child("No cached messages. Open the conversation to load its history."),
             );
         }
@@ -703,7 +703,7 @@ impl Fluxer {
                 div()
                     .py_2()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(theme_color(BORDER))
                     .child(
                         div()
                             .text_size(px(12.))
@@ -714,7 +714,7 @@ impl Fluxer {
                         div()
                             .mt_1()
                             .text_size(px(13.))
-                            .text_color(rgb(MUTED))
+                            .text_color(theme_color(MUTED))
                             .child(crate::emoji_sprites::unicode_text(
                                 &content,
                                 13.,
@@ -885,7 +885,7 @@ impl Fluxer {
                         div()
                             .px_4()
                             .py_2()
-                            .bg(rgb(0x2b3238))
+                            .bg(theme_color(SURFACE))
                             .flex()
                             .items_center()
                             .flex_wrap()
@@ -914,7 +914,7 @@ impl Fluxer {
                             .child(
                                 quiet_button("history-latest", "Return to latest")
                                     .py_1()
-                                    .text_color(rgb(ACCENT))
+                                    .text_color(theme_color(ACCENT))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.search_ui.returning_latest.insert(channel);
                                         this.search_ui.pending_center = None;
@@ -934,7 +934,7 @@ impl Fluxer {
                                 .px_4()
                                 .py_1()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xf0a1b5))
+                                .text_color(theme_color(ThemeColor::Danger))
                                 .child(error.clone()),
                         )
                     })
@@ -1104,7 +1104,7 @@ impl Fluxer {
                 .mb_2()
                 .rounded_lg()
                 .border_1()
-                .border_color(rgb(0x3c454d))
+                .border_color(theme_color(CONTROL_BORDER))
                 .flex()
                 .gap_2()
                 .child(pin_system_message::gutter())
@@ -1157,8 +1157,12 @@ impl Fluxer {
             .rounded_lg()
             .border_1()
             .border_color(transparent_black())
-            .hover(|style| style.bg(rgb(0x303940)).border_color(rgb(0x3c454d)))
-            .focus(|style| style.border_color(rgb(ACCENT)))
+            .hover(|style| {
+                style
+                    .bg(theme_color(HOVER))
+                    .border_color(theme_color(CONTROL_BORDER))
+            })
+            .focus(|style| style.border_color(theme_color(ThemeColor::Focus)))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.jump_message_in_window(&direct, window, cx)
@@ -1216,7 +1220,7 @@ impl Fluxer {
                         .child(
                             div()
                                 .text_size(px(10.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .text_ellipsis()
                                 .child(format!(
                                     "· #{channel} · {}",
@@ -1331,8 +1335,8 @@ impl Fluxer {
             .flex()
             .flex_col()
             .border_l_1()
-            .border_color(rgb(0x3c454d))
-            .bg(rgb(PANEL))
+            .border_color(theme_color(CONTROL_BORDER))
+            .bg(theme_color(PANEL))
             .child(
                 div()
                     .h(px(48.))
@@ -1370,7 +1374,7 @@ impl Fluxer {
                         quiet_button("browse-search-tab", "Messages")
                             .px_2()
                             .py_1()
-                            .when(!pins, |view| view.bg(rgb(0x334754)))
+                            .when(!pins, |view| view.bg(theme_color(SELECTED)))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.open_search(window, cx)),
                             ),
@@ -1379,7 +1383,7 @@ impl Fluxer {
                         quiet_button("browse-pins-tab", "Pinned")
                             .px_2()
                             .py_1()
-                            .when(pins, |view| view.bg(rgb(0x334754)))
+                            .when(pins, |view| view.bg(theme_color(SELECTED)))
                             .on_click(cx.listener(|this, _, _, cx| this.open_pins(cx))),
                     ),
             )
@@ -1387,7 +1391,7 @@ impl Fluxer {
                 view.child(
                     div()
                         .p_3()
-                        .text_color(rgb(0xf0a1b5))
+                        .text_color(theme_color(ThemeColor::Danger))
                         .text_size(px(12.))
                         .child(error),
                 )
@@ -1400,7 +1404,7 @@ impl Fluxer {
                     .px_3()
                     .pb_2()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .text_color(theme_color(MUTED))
                     .child(format!(
                         "Pins · {}",
                         channel.map(|id| self.channel_name(id)).unwrap_or_default()
@@ -1539,7 +1543,7 @@ impl Fluxer {
                         .px_3()
                         .pb_2()
                         .text_size(px(11.))
-                        .text_color(rgb(MUTED))
+                        .text_color(theme_color(MUTED))
                         .child("Tab completes the first filter suggestion"),
                 );
             }
@@ -1611,7 +1615,7 @@ impl Fluxer {
                                 .px_3()
                                 .py_1()
                                 .text_size(px(11.))
-                                .text_color(rgb(MUTED))
+                                .text_color(theme_color(MUTED))
                                 .child(format!("{} results", snapshot.total)),
                         );
                         if snapshot.messages.is_empty() {
@@ -1822,8 +1826,8 @@ impl Fluxer {
                     .occlude()
                     .rounded_lg()
                     .border_1()
-                    .border_color(rgb(0x3c454d))
-                    .bg(rgb(PANEL))
+                    .border_color(theme_color(CONTROL_BORDER))
+                    .bg(theme_color(PANEL))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -1843,7 +1847,7 @@ impl Fluxer {
                             .max_h(px(90.))
                             .overflow_hidden()
                             .p_3()
-                            .bg(rgb(BG))
+                            .bg(theme_color(BG))
                             .rounded_md()
                             .child(format!(
                                 "{}: {}",
@@ -1873,7 +1877,8 @@ impl Fluxer {
                                     },
                                 )
                                 .track_focus(&self.search_ui.pin_confirm_focus)
-                                .bg(rgb(0x315775))
+                                .bg(theme_color(ACCENT_FILL))
+                                .text_color(theme_color(ACCENT_INK))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.accept_pin_confirmation(window, cx),
                                 )),
