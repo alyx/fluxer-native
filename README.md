@@ -2,6 +2,20 @@
 
 A Rust and GPUI desktop client for Fluxer on Linux and Apple silicon macOS.
 
+## TextUI screenshots
+
+Captured in the offline demo with sample conversations and synthetic streams.
+
+![A community channel with reactions and the online member list open](docs/screenshots/textui-chat.png)
+
+| Voice channel chat | Screen-share viewer |
+| --- | --- |
+| [![Voice participants in the channel header and sidebar, with chat in the center](docs/screenshots/textui-voice.png)](docs/screenshots/textui-voice.png) | [![One screen share on the main stage, three thumbnails below, and chat on the right](docs/screenshots/textui-stream.png)](docs/screenshots/textui-stream.png) |
+
+| Forums | Appearance settings |
+| --- | --- |
+| [![The Ideas forum with tag filters, sorting, and a list of discussions](docs/screenshots/textui-forum.png)](docs/screenshots/textui-forum.png) | [![Appearance settings for themes, message density, text size, and navigation](docs/screenshots/textui-appearance.png)](docs/screenshots/textui-appearance.png) |
+
 ## Build from source
 
 Install Rust 1.97 or later, then clone with the pinned Fluxer submodule.
