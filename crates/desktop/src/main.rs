@@ -3124,7 +3124,16 @@ impl Fluxer {
                             }))
                             .map(|view| context_actions::trigger(view, context_actions::Target::Channel(id), cx))
                     }))
-                    .child(div().px_2().pt_3().pb_1().text_size(px(11.)).text_color(rgb(MUTED)).child("COMMUNITIES"))
+                    .child(sidebar_button("communities-navigation", "Communities")
+                        .mt_1()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.pane = Pane::Communities;
+                            if this.navigation_open {
+                                this.navigation_open = false;
+                                this.focus.focus(window);
+                            }
+                            cx.notify();
+                        })))
                     .children(self.state.guilds.values().filter(|guild| self.selected_guild == Some(guild.id)).map(|guild| {
                         let id = guild.id;
                         let expanded = self.collapsed_community != Some(id);
@@ -3370,30 +3379,6 @@ impl Fluxer {
                             }))
                             .map(|view| context_actions::trigger(view, context_actions::Target::Community(id), cx))
                     }))
-                    .child(sidebar_button("all-joined-communities", "All communities…")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.pane = Pane::Communities;
-                            this.navigation_open = false;
-                            cx.notify();
-                        })))
-                    .when(!self.demo && self.discovery_ui.available, |view| view.child(
-                        sidebar_button("discovery-navigation", "Explore communities")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.pane = Pane::Discovery;
-                                this.navigation_open = false;
-                                this.search_discovery(0, cx);
-                            }))
-                    ))
-                    .when(!self.demo, |view| view.child(self.invite_button(cx)))
-                    .child(sidebar_button("create-community", "+ Create community")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            if this.community_ui.pending { return; }
-                            this.community_ui.window = Some(window.window_handle());
-                            this.community_ui.previous_focus = window.focused(cx);
-                            this.community_ui.open_create(cx);
-                            this.community_ui.name.read(cx).focus_handle(cx).focus(window);
-                            cx.notify();
-                        })))
             )
             .child(self.voice_bar(cx))
             .into_any_element()

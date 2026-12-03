@@ -190,14 +190,7 @@ impl Fluxer {
     }
 
     pub(super) fn invite_button(&self, cx: &mut Context<Self>) -> AnyElement {
-        button("join-by-invite", "Join")
-            .size(px(44.))
-            .p_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(px(12.))
-            .rounded_full()
+        button("join-by-invite", "Join a community")
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.status_ui.is_open()
                     || this.quick_switcher.open

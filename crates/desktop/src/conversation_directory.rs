@@ -510,24 +510,41 @@ impl Fluxer {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .flex_shrink_0()
+                            .gap_2()
+                            .when(!self.demo, |actions| actions.child(self.invite_button(cx)))
+                            .child(button("create-community", "Create community").on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    if this.community_ui.pending {
+                                        return;
+                                    }
+                                    this.community_ui.window = Some(window.window_handle());
+                                    this.community_ui.previous_focus = window.focused(cx);
+                                    this.community_ui.open_create(cx);
+                                    this.community_ui.name.focus_handle(cx).focus(window);
+                                    cx.notify();
+                                }),
+                            ))
+                            .when(!self.demo && self.discovery_ui.available, |actions| {
+                                actions.child(
+                                    button("explore-community-directory", "Explore communities")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.pane = Pane::Discovery;
+                                            this.search_discovery(0, cx);
+                                        })),
+                                )
+                            }),
+                    )
                     .child(div().text_size(px(14.)).child("Find a joined community"))
                     .child(self.conversation_directory_ui.community_search.clone())
                     .when_some(self.interface.error.clone(), |view, error| {
                         view.child(div().text_color(rgb(0xf2b8b5)).child(error))
                     })
-                    .child(rows)
-                    .when(!self.demo && self.discovery_ui.available, |view| {
-                        view.child(
-                            controls::quiet_button(
-                                "explore-community-directory",
-                                "Explore communities",
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.pane = Pane::Discovery;
-                                this.search_discovery(0, cx);
-                            })),
-                        )
-                    }),
+                    .child(rows),
             )
             .into_any_element()
     }
