@@ -13,6 +13,10 @@ pub(super) struct ConversationScope {
     pub generation: u64,
 }
 impl ConversationScope {
+    pub fn account_preference_key(&self) -> Option<String> {
+        serde_json::to_string(&(self.instance.as_ref()?, self.account?)).ok()
+    }
+
     pub fn preference_key(&self, community: Snowflake) -> Option<String> {
         serde_json::to_string(&(self.instance.as_ref()?, self.account?, community)).ok()
     }
@@ -55,6 +59,29 @@ impl ConversationScope {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn account_preference_keys_follow_instance_and_account() {
+        let mut scope = ConversationScope::default();
+        assert_eq!(scope.account_preference_key(), None);
+        scope.context("https://a.test/api", Some(7.into()));
+        let original = scope.account_preference_key().unwrap();
+        assert_eq!(
+            original,
+            serde_json::to_string(&("https://a.test/api", Snowflake::from(7))).unwrap()
+        );
+        scope.context("https://b.test/api", Some(7.into()));
+        assert_ne!(
+            scope.account_preference_key().as_deref(),
+            Some(original.as_str())
+        );
+        scope.context("https://a.test/api", Some(8.into()));
+        assert_ne!(
+            scope.account_preference_key().as_deref(),
+            Some(original.as_str())
+        );
+        scope.state(None);
+        assert_eq!(scope.account_preference_key(), None);
+    }
     #[test]
     fn ready_repetition_preserves_work_but_equal_ids_on_other_instances_reload() {
         let mut scope = ConversationScope::default();

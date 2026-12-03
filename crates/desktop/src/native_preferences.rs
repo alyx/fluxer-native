@@ -85,6 +85,7 @@ struct Preferences {
     dedicated_navigation: bool,
     community_compact: BTreeMap<String, bool>,
     pinned_communities: BTreeSet<String>,
+    community_order: BTreeMap<String, Vec<Snowflake>>,
     shortcuts: [String; 5],
     window_behavior: WindowBehavior,
     search_history: BTreeMap<String, Vec<String>>,
@@ -98,6 +99,7 @@ impl Default for Preferences {
             dedicated_navigation: false,
             community_compact: BTreeMap::new(),
             pinned_communities: BTreeSet::new(),
+            community_order: BTreeMap::new(),
             window_behavior: WindowBehavior::default(),
             search_history: BTreeMap::new(),
             shortcuts: ["ctrl-k", "ctrl-f", "ctrl-,", "ctrl-shift-m", "ctrl-shift-d"]
@@ -293,13 +295,16 @@ impl NativePreferences {
     pub fn community_pinned(&self, key: &str) -> bool {
         self.preferences.pinned_communities.contains(key)
     }
-    pub fn set_community_pinned(&mut self, key: String, pinned: bool) {
+    pub fn community_order(&self, key: &str) -> &[Snowflake] {
+        self.preferences
+            .community_order
+            .get(key)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+    pub fn set_community_order(&mut self, key: String, order: Vec<Snowflake>) {
         let mut next = self.preferences.clone();
-        if pinned {
-            next.pinned_communities.insert(key);
-        } else {
-            next.pinned_communities.remove(&key);
-        }
+        next.community_order.insert(key, order);
         self.persist(next);
     }
     pub fn set_community_compact(&mut self, key: String, compact: Option<bool>) {
@@ -560,21 +565,28 @@ mod tests {
         assert!(p.error.is_some());
     }
     #[test]
-    fn community_pins_persist_and_failed_updates_keep_previous_value() {
+    fn community_order_persists_and_failed_updates_keep_previous_value() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("interface.json");
         let mut p = NativePreferences::new(true);
         p.path = Some(path.clone());
-        p.set_community_pinned("instance-account-community".into(), true);
+        let legacy: Preferences =
+            serde_json::from_str(r#"{"pinned_communities":["old-pin"]}"#).unwrap();
+        assert!(legacy.community_order.is_empty());
+        assert!(legacy.pinned_communities.contains("old-pin"));
+        p.preferences = legacy;
+        assert!(p.community_order("instance-account").is_empty());
+        p.set_community_order("instance-account".into(), vec![2.into(), 1.into()]);
         let saved: Preferences = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert!(
-            saved
-                .pinned_communities
-                .contains("instance-account-community")
+        assert_eq!(
+            saved.community_order["instance-account"],
+            vec![2.into(), 1.into()]
         );
+        assert!(p.community_pinned("old-pin"));
+        assert!(p.community_order("other-account").is_empty());
         p.path = Some(path.join("impossible"));
-        p.set_community_pinned("instance-account-community".into(), false);
-        assert!(p.community_pinned("instance-account-community"));
+        p.set_community_order("instance-account".into(), vec![1.into(), 2.into()]);
+        assert_eq!(p.community_order("instance-account"), &[2.into(), 1.into()]);
         assert!(p.error.is_some());
     }
     #[test]

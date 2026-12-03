@@ -12,6 +12,7 @@ enum DirectFilter {
 pub(super) struct ConversationDirectoryUi {
     direct_search: Entity<TextInput>,
     community_search: Entity<TextInput>,
+    community_scroll: ScrollHandle,
     direct_filter: DirectFilter,
     direct_preview_request: Option<u64>,
     direct_previews: BTreeMap<Snowflake, fluxer_client::DirectPreview>,
@@ -27,6 +28,7 @@ impl ConversationDirectoryUi {
         Self {
             direct_search,
             community_search,
+            community_scroll: ScrollHandle::new(),
             direct_filter: DirectFilter::Recent,
             direct_preview_request: None,
             direct_previews: BTreeMap::new(),
@@ -354,35 +356,17 @@ impl Fluxer {
             .content
             .trim()
             .to_lowercase();
-        let mut guilds: Vec<_> = self
-            .state
-            .guilds
-            .values()
+        let guilds: Vec<_> = self
+            .ordered_communities()
+            .into_iter()
             .filter(|guild| guild.name.to_lowercase().contains(&query))
             .collect();
-        guilds.sort_by_key(|guild| {
-            let pinned = self
-                .conversation_scope
-                .preference_key(guild.id)
-                .is_some_and(|key| self.interface.community_pinned(&key));
-            let recent = self
-                .state
-                .channels
-                .values()
-                .filter(|channel| channel.guild_id == Some(guild.id))
-                .filter_map(|channel| channel.last_message_id)
-                .max();
-            (
-                std::cmp::Reverse(pinned),
-                std::cmp::Reverse(recent),
-                guild.name.to_lowercase(),
-            )
-        });
         let mut rows = div()
             .id("community-directory-list")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            .track_scroll(&self.conversation_directory_ui.community_scroll)
             .flex()
             .flex_col();
         if guilds.is_empty() {
@@ -393,25 +377,8 @@ impl Fluxer {
                     .child("No joined communities to show."),
             );
         }
-        let mut previous_group = None;
         for guild in guilds {
             let id = guild.id;
-            let can_pin = self.conversation_scope.preference_key(id).is_some();
-            let pinned = self
-                .conversation_scope
-                .preference_key(id)
-                .is_some_and(|key| self.interface.community_pinned(&key));
-            if previous_group != Some(pinned) {
-                rows = rows.child(
-                    div()
-                        .pt_3()
-                        .pb_1()
-                        .text_size(px(12.))
-                        .text_color(rgb(MUTED))
-                        .child(if pinned { "Pinned" } else { "Recently active" }),
-                );
-                previous_group = Some(pinned);
-            }
             let first_channel = self
                 .state
                 .channels
@@ -446,12 +413,13 @@ impl Fluxer {
             };
             let row = div()
                 .id(("community-directory", id.0))
-                .flex_1()
+                .flex_shrink_0()
                 .min_w_0()
                 .min_h(px(38.))
                 .flex()
                 .items_center()
                 .gap_2()
+                .px_2()
                 .border_b_1()
                 .border_color(rgb(BORDER))
                 .cursor_pointer()
@@ -471,27 +439,17 @@ impl Fluxer {
                         this.focus.focus(window);
                     }
                 }));
-            rows = rows.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .child(context_actions::trigger(
-                        row,
-                        context_actions::Target::Community(id),
-                        cx,
-                    ))
-                    .when(can_pin, |view| {
-                        view.child(
-                            controls::quiet_button(
-                                ("community-pin", id.0),
-                                if pinned { "Unpin" } else { "Pin" },
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| this.set_directory_pin(id, !pinned, cx),
-                            )),
-                        )
-                    }),
+            let row = self.draggable_community(
+                row,
+                guild,
+                &self.conversation_directory_ui.community_scroll,
+                cx,
             );
+            rows = rows.child(context_actions::trigger(
+                row,
+                context_actions::Target::Community(id),
+                cx,
+            ));
         }
         div()
             .flex_1()
@@ -561,13 +519,6 @@ impl Fluxer {
             self.select(channel, cx);
         }
         cx.notify();
-    }
-
-    fn set_directory_pin(&mut self, id: Snowflake, pinned: bool, cx: &mut Context<Self>) {
-        if let Some(key) = self.conversation_scope.preference_key(id) {
-            self.interface.set_community_pinned(key, pinned);
-            cx.notify();
-        }
     }
 }
 

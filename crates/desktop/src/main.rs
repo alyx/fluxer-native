@@ -12,6 +12,7 @@ mod channel_sidebar;
 mod chat_helpers;
 mod chat_view;
 mod commerce_view;
+mod community_order;
 mod community_view;
 mod composer_candidates;
 mod composer_slowmode;
@@ -430,6 +431,7 @@ struct Fluxer {
     settings_logout: bool,
     selected_guild: Option<Snowflake>,
     collapsed_community: Option<Snowflake>,
+    community_scroll: ScrollHandle,
     collapsed_categories: BTreeSet<Snowflake>,
     navigation_open: bool,
     navigation_previous: Option<FocusHandle>,
@@ -632,6 +634,7 @@ impl Fluxer {
             settings_logout: false,
             selected_guild: None,
             collapsed_community: None,
+            community_scroll: ScrollHandle::new(),
             collapsed_categories: BTreeSet::new(),
             navigation_open: false,
             navigation_previous: None,
@@ -1355,12 +1358,26 @@ impl Fluxer {
                             }
                         });
                     }
+                    let community_membership_changed = self
+                        .state
+                        .guilds
+                        .values()
+                        .filter(|guild| community_order::joined_community(guild))
+                        .map(|guild| guild.id)
+                        .ne(state
+                            .guilds
+                            .values()
+                            .filter(|guild| community_order::joined_community(guild))
+                            .map(|guild| guild.id));
                     self.state = *state;
                     let (scope_changed, restore_composer) = self
                         .conversation_scope
                         .state(self.state.current_user.as_ref().map(|user| user.id));
                     if scope_changed {
                         self.reset_conversation_surfaces(cx);
+                    }
+                    if restore_composer || community_membership_changed {
+                        self.remember_community_order();
                     }
                     if previous_user != self.state.current_user.as_ref().map(|user| user.id) {
                         self.slowmode = composer_slowmode::Slowmode::default();
@@ -3082,17 +3099,17 @@ impl Fluxer {
             )
             .child(
                 div()
-                    .id("channels")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
                     .p_2()
                     .flex()
                     .flex_col()
                     .gap_0()
                     .child(sidebar_button("sidebar-inbox", "Inbox")
+                        .flex_shrink_0()
                         .on_click(cx.listener(|this, _, window, cx| this.toggle_inbox(window, cx))))
                     .child(sidebar_button("friends-navigation", "Friends")
+                        .flex_shrink_0()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.selected_guild = None;
                             this.pane = Pane::Friends;
@@ -3100,6 +3117,7 @@ impl Fluxer {
                             cx.notify();
                         })))
                     .child(sidebar_button("direct-messages-navigation", "Direct messages")
+                        .flex_shrink_0()
                         .justify_between()
                         .when(has_unread_dms, |button| {
                             button.text_color(rgb(TEXT))
@@ -3118,6 +3136,7 @@ impl Fluxer {
                         let selected = self.state.selected_channel == Some(id) && self.selected_guild.is_none();
                         let unread = self.state.is_unread(id) && !muted;
                         button_base(("sidebar-dm", id.0))
+                            .flex_shrink_0()
                             .ml_4().h(px(28.)).px_2().py_0().text_size(px(15.)).flex().items_center().gap_2()
                             .border_1().border_color(transparent_black())
                             .focus(|style| style.border_color(rgb(TEXT)))
@@ -3133,6 +3152,7 @@ impl Fluxer {
                             .map(|view| context_actions::trigger(view, context_actions::Target::Channel(id), cx))
                     }))
                     .child(sidebar_button("communities-navigation", "Communities")
+                        .flex_shrink_0()
                         .mt_1()
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.pane = Pane::Communities;
@@ -3142,25 +3162,19 @@ impl Fluxer {
                             }
                             cx.notify();
                         })))
-                    .children(self.state.guilds.values().filter(|guild| self.selected_guild == Some(guild.id)).map(|guild| {
-                        let id = guild.id;
-                        let expanded = self.collapsed_community != Some(id);
-                        div().flex().items_center().child(
-                            sidebar_button(("sidebar-guild", id.0), format!("{}  {}", if expanded { "▾" } else { "▸" }, guild.name))
-                                .flex_1().min_w_0().text_color(rgb(TEXT))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.collapsed_community = expanded.then_some(id);
-                                    cx.notify();
-                                }))
-                                .map(|view| context_actions::trigger(view, context_actions::Target::Community(id), cx))
-                        ).child(
-                            controls::icon_button(("community-appearance", id.0), controls::Icon::Settings, "Community appearance")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_settings(settings_view::Section::Appearance, window, cx);
-                                }))
-                        )
-                    }))
-                    .children(channels.into_iter().map(|channel| {
+                    .child(self.sidebar_communities(cx))
+                    .when_some(
+                        self.selected_guild
+                            .and_then(|id| self.state.guilds.get(&id))
+                            .filter(|_| !channels.is_empty() && !self.interface.dedicated_navigation()),
+                        |view, guild| view.child(
+                            div().mt_2().border_t_1().border_color(rgb(BORDER)).px_2().pt_2()
+                                .text_size(px(12.)).text_color(rgb(MUTED)).text_ellipsis()
+                                .child(guild.name.clone())
+                        ),
+                    )
+                    .child(div().id("channels").flex_1().min_h_0().overflow_y_scroll()
+                        .flex().flex_col().children(channels.into_iter().map(|channel| {
                         let id = channel.id;
                         let voice = channel.kind.is_voice();
                         if channel.kind == ChannelType::Category {
@@ -3374,19 +3388,7 @@ impl Fluxer {
                                 ))
                             })
                             .into_any_element()
-                    }))
-                    .children(self.state.guilds.values().filter(|guild| {
-                        self.selected_guild != Some(guild.id) && !self.interface.dedicated_navigation()
-                    }).take(4).map(|guild| {
-                        let id = guild.id;
-                        sidebar_button(("sidebar-guild", id.0), format!("▸  {}", guild.name))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.selected_guild = Some(id);
-                                this.collapsed_community = None;
-                                this.command(Command::SelectGuild { guild_id: id }, cx);
-                            }))
-                            .map(|view| context_actions::trigger(view, context_actions::Target::Community(id), cx))
-                    }))
+                    })))
             )
             .child(self.voice_bar(cx))
             .into_any_element()
