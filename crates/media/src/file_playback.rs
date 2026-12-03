@@ -12,6 +12,7 @@ pub struct FilePlaybackOptions {
     pub autoplay: bool,
     pub looping: bool,
     pub muted: bool,
+    pub video_only: bool,
     pub volume: f32,
     pub output_device: Option<String>,
 }
@@ -21,6 +22,7 @@ impl Default for FilePlaybackOptions {
             autoplay: false,
             looping: false,
             muted: false,
+            video_only: false,
             volume: 1.0,
             output_device: None,
         }
@@ -134,7 +136,7 @@ impl FilePlayer {
         #[cfg(not(ffmpeg_file_playback))]
         {
             let _ = (source, cancel, interrupt, waiting, options, fake);
-            Err(if cfg!(target_os = "linux") {
+            Err(if cfg!(any(target_os = "linux", target_os = "macos")) {
                 "Native file playback requires FFmpeg"
             } else {
                 "Native file playback is unavailable on this platform"
@@ -143,6 +145,9 @@ impl FilePlayer {
         }
         #[cfg(ffmpeg_file_playback)]
         {
+            if cfg!(target_os = "macos") && !options.video_only && !fake {
+                return Err("This macOS build supports native playback of silent GIFs only".into());
+            }
             if !options.volume.is_finite() {
                 return Err("Invalid volume".into());
             }
@@ -306,11 +311,17 @@ mod native {
         len: usize,
     }
     unsafe extern "C" {
-        fn flux_decoder_open(path: *const c_char, error: *mut c_char, len: usize) -> *mut c_void;
+        fn flux_decoder_open(
+            path: *const c_char,
+            video_only: c_int,
+            error: *mut c_char,
+            len: usize,
+        ) -> *mut c_void;
         fn flux_decoder_open_io(
             opaque: *mut c_void,
             read: unsafe extern "C" fn(*mut c_void, *mut u8, c_int) -> c_int,
             seek: unsafe extern "C" fn(*mut c_void, i64, c_int) -> i64,
+            video_only: c_int,
             error: *mut c_char,
             len: usize,
         ) -> *mut c_void;
@@ -457,6 +468,7 @@ mod native {
             .to_string_lossy()
             .into_owned()
     }
+    #[cfg(any(target_os = "linux", test))]
     fn render_gated(audio: &Mutex<Audio>, gate: &PlaybackGate, output: &mut [f32]) {
         output.fill(0.0);
         if !gate.wanted.load(Ordering::Acquire) || gate.seeking.load(Ordering::Acquire) {
@@ -474,11 +486,13 @@ mod native {
             audio.render(output, waiting);
         }
     }
+    #[cfg(target_os = "linux")]
     fn start_output(
         id: Option<&str>,
         audio: Arc<Mutex<Audio>>,
         gate: Arc<PlaybackGate>,
     ) -> Result<fluxer_system_audio::SpeakerOutput, String> {
+        crate::pipewire_runtime::ensure().map_err(|error| error.to_string())?;
         let errors = audio.clone();
         fluxer_system_audio::SpeakerOutput::start(
             id,
@@ -491,11 +505,19 @@ mod native {
         )
         .map_err(|e| e.to_string())
     }
+    #[cfg(not(target_os = "linux"))]
+    fn start_output(
+        _: Option<&str>,
+        _: Arc<Mutex<Audio>>,
+        _: Arc<PlaybackGate>,
+    ) -> Result<(), String> {
+        Err("Native audio playback is unavailable on this platform".into())
+    }
     #[cfg(test)]
     pub(super) fn audio_peak(path: &std::path::Path) -> f32 {
         let path = CString::new(path.as_os_str().as_bytes()).unwrap();
         let mut error = [0 as c_char; 512];
-        let p = unsafe { flux_decoder_open(path.as_ptr(), error.as_mut_ptr(), error.len()) };
+        let p = unsafe { flux_decoder_open(path.as_ptr(), 0, error.as_mut_ptr(), error.len()) };
         assert!(!p.is_null(), "{}", error_text(&error));
         let _owner = Decoder(p);
         for _ in 0..1000 {
@@ -556,6 +578,7 @@ mod native {
                     (reader as *mut ReaderState).cast(),
                     read_source,
                     seek_source,
+                    options.video_only.into(),
                     error.as_mut_ptr(),
                     error.len(),
                 )
@@ -565,7 +588,14 @@ mod native {
                 failed(&shared, "Invalid file path".into());
                 return;
             };
-            unsafe { flux_decoder_open(path.as_ptr(), error.as_mut_ptr(), error.len()) }
+            unsafe {
+                flux_decoder_open(
+                    path.as_ptr(),
+                    options.video_only.into(),
+                    error.as_mut_ptr(),
+                    error.len(),
+                )
+            }
         } else {
             unreachable!()
         };
@@ -597,10 +627,6 @@ mod native {
             error: None,
         }));
         let mut output = if has_audio && !fake {
-            if let Err(error) = crate::pipewire_runtime::ensure() {
-                failed(&shared, error.to_string());
-                return;
-            }
             match start_output(
                 options.output_device.as_deref(),
                 audio.clone(),
@@ -993,6 +1019,7 @@ mod native {
                 }
             }
         }
+        #[cfg(target_os = "linux")]
         drop(output);
         drop(decoder);
     }
@@ -1156,6 +1183,34 @@ mod tests {
             .unwrap();
         assert!(status.success());
         path
+    }
+    #[test]
+    fn video_only_gifv_plays_files_with_audio_tracks() {
+        for (extension, video_codec, audio_codec) in
+            [("mp4", "libx264", "aac"), ("webm", "libvpx", "libopus")]
+        {
+            let path = fixture(extension, video_codec, audio_codec);
+            let player = FilePlayer::open_reader(
+                Box::new(std::fs::File::open(&path).unwrap()),
+                Arc::new(AtomicBool::new(false)),
+                Arc::new(AtomicU64::new(0)),
+                Arc::new(AtomicBool::new(false)),
+                FilePlaybackOptions {
+                    autoplay: true,
+                    looping: true,
+                    video_only: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            wait(&player, |snapshot| {
+                snapshot.status == FilePlaybackStatus::Playing && snapshot.position > 0.2
+            });
+            assert!(player.gate.video_only.load(Ordering::Acquire));
+            assert!(player.take_frame().is_some());
+            drop(player);
+            std::fs::remove_file(path).unwrap();
+        }
     }
     #[test]
     fn custom_reader_rejects_playlist_inputs() {

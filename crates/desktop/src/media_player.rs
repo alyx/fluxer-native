@@ -203,20 +203,13 @@ impl MediaPlayer {
             if let Ok(source) = &source {
                 self.range_progress = Some(source.progress_handle());
             }
-            let defaults = self.source.kind.defaults();
             match source.and_then(|source| {
                 FilePlayer::open_reader(
                     Box::new(source),
                     cancel,
                     interrupt,
                     waiting,
-                    FilePlaybackOptions {
-                        autoplay: false,
-                        looping: defaults.looping,
-                        muted: self.muted,
-                        volume: self.volume,
-                        output_device: self.output.clone(),
-                    },
+                    self.file_playback_options(),
                 )
             }) {
                 Ok(player) => {
@@ -232,18 +225,18 @@ impl MediaPlayer {
             }
         }
     }
+    fn file_playback_options(&self) -> FilePlaybackOptions {
+        FilePlaybackOptions {
+            autoplay: false,
+            looping: self.source.kind.defaults().looping,
+            muted: self.muted,
+            video_only: cfg!(target_os = "macos") && self.source.kind == PlayableKind::Gifv,
+            volume: self.volume,
+            output_device: self.output.clone(),
+        }
+    }
     fn open_file(&mut self, file: Arc<tempfile::NamedTempFile>) {
-        let defaults = self.source.kind.defaults();
-        match FilePlayer::open(
-            file.path().to_owned(),
-            FilePlaybackOptions {
-                autoplay: false,
-                looping: defaults.looping,
-                muted: self.muted,
-                volume: self.volume,
-                output_device: self.output.clone(),
-            },
-        ) {
+        match FilePlayer::open(file.path().to_owned(), self.file_playback_options()) {
             Ok(player) => {
                 self.player = Some(player);
                 self.file = Some(file);

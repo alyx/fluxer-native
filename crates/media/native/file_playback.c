@@ -51,11 +51,12 @@ void flux_decoder_free(FluxDecoder *d) {
     avio_context_free(&d->custom_io);
     sws_freeContext(d->scale); swr_free(&d->resample); av_channel_layout_uninit(&d->audio_layout); free(d);
 }
-static FluxDecoder *finish_open(FluxDecoder *d, int r, char *error, size_t len) {
+static FluxDecoder *finish_open(FluxDecoder *d, int r, int video_only, char *error, size_t len) {
     if (r >= 0) r = avformat_find_stream_info(d->format, NULL);
     if (r < 0) { error_text(error, len, r); goto fail; }
     d->vi = av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
-    d->ai = av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    d->ai = video_only ? -1 : av_find_best_stream(d->format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    if (video_only && d->vi < 0) { snprintf(error, len, "File contains no playable video"); goto fail; }
     if (d->vi < 0 && d->ai < 0) { snprintf(error, len, "File contains no playable audio or video"); goto fail; }
     if (d->vi >= 0 && !(d->video = open_codec(d->format, d->vi, error, len))) goto fail;
     if (d->ai >= 0 && !(d->audio = open_codec(d->format, d->ai, error, len))) goto fail;
@@ -67,17 +68,17 @@ static FluxDecoder *finish_open(FluxDecoder *d, int r, char *error, size_t len) 
     return d;
 fail: flux_decoder_free(d); return NULL;
 }
-FluxDecoder *flux_decoder_open(const char *path, char *error, size_t len) {
+FluxDecoder *flux_decoder_open(const char *path, int video_only, char *error, size_t len) {
     FluxDecoder *d = calloc(1, sizeof(*d)); if (!d) { snprintf(error, len, "Out of memory"); return NULL; }
     AVDictionary *opts = NULL;
     av_dict_set(&opts, "protocol_whitelist", "file", 0);
     av_dict_set(&opts, "format_whitelist", "mov,matroska,webm,mp3,ogg,wav,flac,aac,mpegts,mpeg,avi,gif,asf,ape,opus", 0);
     int r = avformat_open_input(&d->format, path, NULL, &opts);
     av_dict_free(&opts);
-    return finish_open(d, r, error, len);
+    return finish_open(d, r, video_only, error, len);
 }
 FluxDecoder *flux_decoder_open_io(void *opaque, int (*read_packet)(void *, uint8_t *, int),
-                                  int64_t (*seek)(void *, int64_t, int), char *error, size_t len) {
+                                  int64_t (*seek)(void *, int64_t, int), int video_only, char *error, size_t len) {
     FluxDecoder *d = calloc(1, sizeof(*d)); if (!d) { snprintf(error, len, "Out of memory"); return NULL; }
     uint8_t *buffer = av_malloc(32768);
     if (!buffer) { snprintf(error, len, "Out of memory"); free(d); return NULL; }
@@ -92,7 +93,7 @@ FluxDecoder *flux_decoder_open_io(void *opaque, int (*read_packet)(void *, uint8
     av_dict_set(&opts, "format_whitelist", "mov,matroska,webm,mp3,ogg,wav,flac,aac,mpegts,mpeg,avi,gif,asf,ape,opus", 0);
     int r = avformat_open_input(&d->format, NULL, NULL, &opts);
     av_dict_free(&opts);
-    return finish_open(d, r, error, len);
+    return finish_open(d, r, video_only, error, len);
 }
 int flux_decoder_has_audio(FluxDecoder *d) { return d->audio != NULL; }
 double flux_decoder_duration(FluxDecoder *d) { return d->format->duration == AV_NOPTS_VALUE ? -1 : (double)d->format->duration / AV_TIME_BASE; }

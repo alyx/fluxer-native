@@ -9,53 +9,18 @@ fn main() {
     println!("cargo:rerun-if-changed=native/file_playback.c");
     println!("cargo:rerun-if-changed=native/camera_macos.m");
     println!("cargo:rustc-check-cfg=cfg(ffmpeg_file_playback)");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "linux" {
         cc::Build::new()
             .cpp(true)
             .cpp_link_stdlib(None)
             .file("native/pipewire_runtime.cpp")
             .compile("fluxer_pipewire_runtime");
-        let output = std::process::Command::new("pkg-config")
-            .args([
-                "--cflags",
-                "--libs",
-                "libavformat",
-                "libavcodec",
-                "libswscale",
-                "libswresample",
-                "libavutil",
-            ])
-            .output();
-        if let Ok(output) = output
-            && output.status.success()
-        {
-            let flags = String::from_utf8_lossy(&output.stdout);
-            let mut build = cc::Build::new();
-            let mut libs = Vec::new();
-            build.file("native/file_playback.c");
-            for flag in flags.split_whitespace() {
-                if let Some(path) = flag.strip_prefix("-I") {
-                    build.include(path);
-                } else if let Some(path) = flag.strip_prefix("-L") {
-                    println!("cargo:rustc-link-search=native={path}");
-                } else if let Some(lib) = flag.strip_prefix("-l") {
-                    libs.push(lib.to_owned());
-                } else if flag.starts_with("-D") || flag == "-pthread" {
-                    build.flag(flag);
-                }
-            }
-            build.compile("fluxer_file_playback");
-            for lib in libs {
-                println!("cargo:rustc-link-lib={lib}");
-            }
-            println!("cargo:rustc-cfg=ffmpeg_file_playback");
-        } else {
-            println!(
-                "cargo:warning=FFmpeg development packages missing; native file playback is unavailable"
-            );
-        }
     }
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+    if matches!(target_os.as_str(), "linux" | "macos") {
+        file_playback(&target_os);
+    }
+    if target_os == "macos" {
         cc::Build::new()
             .file("native/camera_macos.m")
             .flag("-fobjc-arc")
@@ -63,6 +28,82 @@ fn main() {
         for framework in ["AVFoundation", "CoreMedia", "CoreVideo", "Foundation"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
+    }
+}
+
+fn file_playback(target_os: &str) {
+    for variable in [
+        "PKG_CONFIG_PATH",
+        "PKG_CONFIG_LIBDIR",
+        "PKG_CONFIG_SYSROOT_DIR",
+    ] {
+        println!("cargo:rerun-if-env-changed={variable}");
+    }
+    let output = std::process::Command::new("pkg-config")
+        .args([
+            "--cflags",
+            "--libs",
+            "libavformat",
+            "libavcodec",
+            "libswscale",
+            "libswresample",
+            "libavutil",
+        ])
+        .output();
+    let Some(output) = output.ok().filter(|output| output.status.success()) else {
+        println!(
+            "cargo:warning=FFmpeg development packages missing; native file playback is unavailable"
+        );
+        return;
+    };
+    let flags = String::from_utf8_lossy(&output.stdout);
+    if target_os == "macos" {
+        macos_file_playback(&flags);
+    } else {
+        linux_file_playback(&flags);
+    }
+    println!("cargo:rustc-cfg=ffmpeg_file_playback");
+}
+
+fn macos_file_playback(flags: &str) {
+    // WebRTC includes its own FFmpeg symbols in the desktop executable.
+    // A separate dylib binds the decoder to the system FFmpeg libraries.
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let library = out.join("libfluxer_file_playback.dylib");
+    let status = cc::Build::new()
+        .get_compiler()
+        .to_command()
+        .args(["-dynamiclib", "-install_name"])
+        .arg(&library)
+        .arg("native/file_playback.c")
+        .args(flags.split_whitespace())
+        .arg("-o")
+        .arg(&library)
+        .status()
+        .expect("Run the macOS file playback compiler");
+    assert!(status.success(), "Build the macOS file playback library");
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=dylib=fluxer_file_playback");
+}
+
+fn linux_file_playback(flags: &str) {
+    let mut build = cc::Build::new();
+    let mut libs = Vec::new();
+    build.file("native/file_playback.c");
+    for flag in flags.split_whitespace() {
+        if let Some(path) = flag.strip_prefix("-I") {
+            build.include(path);
+        } else if let Some(path) = flag.strip_prefix("-L") {
+            println!("cargo:rustc-link-search=native={path}");
+        } else if let Some(lib) = flag.strip_prefix("-l") {
+            libs.push(lib.to_owned());
+        } else if flag.starts_with("-D") || flag == "-pthread" {
+            build.flag(flag);
+        }
+    }
+    build.compile("fluxer_file_playback");
+    for lib in libs {
+        println!("cargo:rustc-link-lib={lib}");
     }
 }
 

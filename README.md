@@ -77,8 +77,11 @@ microphone and camera usage descriptions. It writes to `target/macos` by
 default, or the `macos` subdirectory of `CARGO_TARGET_DIR`. Use
 `FLUXER_MACOS_SIGN_IDENTITY` to select a local signing identity. macOS prompts
 for microphone or camera access when you start the corresponding capture.
-System audio sharing, desktop notifications, tray integration, and in-app audio/video
-attachment playback are still Linux-only.
+System audio sharing, desktop notifications, tray integration, and general
+audio/video attachment playback are still Linux-only. To enable muted GIFV
+embeds in a macOS development bundle, install FFmpeg and pkg-config
+(`brew install ffmpeg pkgconf`) before building. The bundle links against the
+installed FFmpeg libraries.
 
 Voice & audio settings offer Off, WebRTC, noise gate, Speex, RNNoise, GTCRN, and
 DeepFilterNet3 noise suppression. The models are bundled and run locally; selection applies to
@@ -300,13 +303,13 @@ opens persistent local-only sending, uploading and failed-message examples for
 layout review. These rows do not perform uploads or send account messages.
 
 
-Native file playback on Linux uses FFmpeg libraries (libavformat, libavcodec,
-libavutil, libswscale and libswresample) discovered through pkg-config at build
-time, plus the existing PipeWire output engine. Install their development headers
-to enable the backend. Linux camera capture uses a separate ffmpeg process as described above.
-Other platforms and missing-library builds show an unavailable-player error and
-retain Open original. Audio and video start on Play; MP4-backed GIFV loops muted
-when visible and allowed by GIF autoplay. Player volume/mute, seeking and full
+Native file playback uses FFmpeg libraries (libavformat, libavcodec, libavutil,
+libswscale and libswresample) discovered through pkg-config at build time.
+Linux uses PipeWire for audio output. macOS decodes the video track of GIFV
+embeds and attachments for muted playback. Missing-library builds show an
+unavailable-player error and retain Open original. Audio and video start on
+Play. Video-backed GIFV loops muted when visible and allowed by GIF autoplay.
+Player volume/mute, seeking and full
 view are independent of the voice call. Closing/unmounting its message releases
 the player; normal playback continues when the message merely scrolls out of view.
 
