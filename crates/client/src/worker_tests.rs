@@ -1425,6 +1425,75 @@ async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
 }
 
 #[tokio::test]
+async fn direct_preview_fetches_one_message_without_opening_or_acknowledging_the_dm() {
+    let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = http.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = http.accept().await.unwrap();
+        let request = read_request(&mut socket).await;
+        let first_line = request.lines().next().unwrap();
+        assert!(
+            first_line.starts_with("GET ") && first_line.contains("/channels/43/messages?limit=1 ")
+        );
+        let body = json!([{"id":"50", "channel_id":"43", "author":{"id":"2", "username":"bob"}, "content":"last DM"}]).to_string();
+        socket.write_all(format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()
+        ).as_bytes()).await.unwrap();
+    });
+    let (mut worker, events) = worker();
+    worker.state = ClientState::demo();
+    worker.state.selected_channel = Some(11.into());
+    let channel = Snowflake(43);
+    worker.state.channels.insert(
+        channel,
+        fluxer_core::Channel {
+            id: channel,
+            kind: ChannelType::Dm,
+            last_message_id: Some(50.into()),
+            ..Default::default()
+        },
+    );
+    worker.client = Some(
+        Client::new(
+            Instance::from_endpoints(
+                &format!("http://{address}/api"),
+                &format!("ws://{address}/gateway"),
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+    );
+    worker
+        .command(Command::LoadDirectPreviews {
+            request_id: 12,
+            channels: vec![(channel, 50.into())],
+        })
+        .await
+        .unwrap();
+    let response = timeout(Duration::from_secs(5), worker.navigation.rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    worker.navigation_event(response);
+    let previews = events
+        .try_iter()
+        .find_map(|event| match event {
+            Event::DirectPreviews {
+                request_id: 12,
+                previews,
+            } => Some(previews),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(previews.len(), 1);
+    assert_eq!(previews[0].message.as_ref().unwrap().content, "last DM");
+    assert_eq!(worker.state.selected_channel, Some(11.into()));
+    assert!(worker.state.is_unread(channel));
+    assert!(!worker.state.messages.contains_key(&channel));
+    server.await.unwrap();
+}
+
+#[tokio::test]
 async fn actual_http_and_gateway_send_merge_preserve_failed_outbox_without_capture() {
     actual_text_workflow(0).await;
 }

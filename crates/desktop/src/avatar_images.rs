@@ -285,6 +285,21 @@ pub fn user_avatar(user: &User, media: Option<&str>, size: f32) -> AnyElement {
         size,
     )
 }
+pub(super) fn group_icon(
+    channel: &fluxer_core::Channel,
+    media: Option<&str>,
+    size: f32,
+) -> Option<AnyElement> {
+    let hash = channel.extra.get("icon")?.as_str()?;
+    let url = media_url(media, &["icons", &channel.id.to_string()], hash)?;
+    Some(render_avatar(
+        channel.id,
+        &channel.name,
+        Some(url),
+        false,
+        size,
+    ))
+}
 pub fn voice_avatar(
     participant: &VoiceParticipant,
     guild: Option<Snowflake>,

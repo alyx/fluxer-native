@@ -2,8 +2,8 @@
 //! generations; loading detached results never changes the live read cursor.
 use super::*;
 use crate::{
-    HistorySnapshot, PinnedMessage, PinsSnapshot, SearchScope, SearchSnapshot, SearchSort,
-    SearchStatus,
+    DirectPreview, HistorySnapshot, PinnedMessage, PinsSnapshot, SearchScope, SearchSnapshot,
+    SearchSort, SearchStatus,
 };
 use fluxer_core::Channel;
 use fluxer_protocol::SearchResponse;
@@ -112,6 +112,10 @@ pub(super) enum NavigationEvent {
         pinned: bool,
         result: Result<()>,
     },
+    DirectPreviews {
+        request_id: u64,
+        previews: Vec<DirectPreview>,
+    },
     History {
         epoch: u64,
         channel: Snowflake,
@@ -145,6 +149,12 @@ struct ArchivedThreadsJob {
     membership_changes: BTreeMap<Snowflake, Option<Value>>,
 }
 
+struct DirectPreviewJob {
+    request_id: u64,
+    invalidated: BTreeSet<Snowflake>,
+    _task: Task,
+}
+
 pub(super) struct NavigationState {
     forum: Option<(u64, Task, BTreeMap<Snowflake, Option<Value>>)>,
     archived_threads: Option<ArchivedThreadsJob>,
@@ -155,6 +165,7 @@ pub(super) struct NavigationState {
     result_channels: BTreeMap<Snowflake, Channel>,
     pins: BTreeMap<Snowflake, PinsJob>,
     history: BTreeMap<Snowflake, HistoryJob>,
+    direct_previews: Option<DirectPreviewJob>,
     recent_message_channels: VecDeque<Snowflake>,
     mutations: BTreeMap<(Snowflake, Snowflake), Mutation>,
     acks: BTreeMap<Snowflake, AckJob>,
@@ -178,6 +189,7 @@ impl NavigationState {
             result_channels: BTreeMap::new(),
             pins: BTreeMap::new(),
             history: BTreeMap::new(),
+            direct_previews: None,
             recent_message_channels: VecDeque::new(),
             mutations: BTreeMap::new(),
             acks: BTreeMap::new(),
@@ -618,6 +630,12 @@ impl Worker {
         self.navigation.result_channels.clear();
         self.navigation.pins.clear();
         self.navigation.history.clear();
+        if let Some(job) = self.navigation.direct_previews.take() {
+            self.emit(Event::DirectPreviews {
+                request_id: job.request_id,
+                previews: Vec::new(),
+            });
+        }
         self.navigation.recent_message_channels.clear();
         self.navigation.mutations.clear();
         self.navigation.acks.clear();
@@ -1186,6 +1204,84 @@ impl Worker {
             return Ok(());
         }
         self.request_history(channel, HistoryRequest::Latest)
+    }
+
+    pub(super) fn load_direct_previews(
+        &mut self,
+        request_id: u64,
+        channels: Vec<(Snowflake, Snowflake)>,
+    ) {
+        use futures_util::{StreamExt, stream};
+
+        let Ok(client) = self.client() else {
+            self.emit(Event::DirectPreviews {
+                request_id,
+                previews: channels
+                    .into_iter()
+                    .take(16)
+                    .map(|(channel_id, last_message_id)| DirectPreview {
+                        channel_id,
+                        last_message_id,
+                        message: None,
+                    })
+                    .collect(),
+            });
+            return;
+        };
+        let (channels, unavailable): (Vec<_>, Vec<_>) =
+            channels.into_iter().take(16).partition(|&(channel, last)| {
+                self.state.channels.get(&channel).is_some_and(|channel| {
+                    channel.guild_id.is_none()
+                        && channel.kind.is_private()
+                        && channel.last_message_id == Some(last)
+                }) && self.require_history(channel).is_ok()
+            });
+        let tx = self.navigation.tx.clone();
+        let task = tokio::spawn(async move {
+            let mut previews: Vec<_> = stream::iter(channels)
+                .map(|(channel_id, last_message_id)| {
+                    let client = &client;
+                    async move {
+                        let message = client
+                            .messages_page(&channel_id.to_string(), None, None, None, 1)
+                            .await
+                            .ok()
+                            .and_then(|body| serde_json::from_value::<Vec<Message>>(body).ok())
+                            .and_then(|messages| {
+                                messages
+                                    .into_iter()
+                                    .filter(|message| message.channel_id == channel_id)
+                                    .max_by_key(|message| message.id)
+                            });
+                        DirectPreview {
+                            channel_id,
+                            last_message_id,
+                            message,
+                        }
+                    }
+                })
+                .buffer_unordered(4)
+                .collect()
+                .await;
+            previews.extend(
+                unavailable
+                    .into_iter()
+                    .map(|(channel_id, last_message_id)| DirectPreview {
+                        channel_id,
+                        last_message_id,
+                        message: None,
+                    }),
+            );
+            let _ = tx.send(NavigationEvent::DirectPreviews {
+                request_id,
+                previews,
+            });
+        });
+        self.navigation.direct_previews = Some(DirectPreviewJob {
+            request_id,
+            invalidated: BTreeSet::new(),
+            _task: Task(task),
+        });
     }
 
     pub(super) fn request_history(
@@ -1780,6 +1876,20 @@ impl Worker {
             return;
         }
         let Some(channel) = channel else { return };
+        if matches!(
+            name,
+            "MESSAGE_UPDATE" | "MESSAGE_DELETE" | "MESSAGE_DELETE_BULK"
+        ) && self
+            .state
+            .channels
+            .get(&channel)
+            .is_some_and(|channel| channel.kind.is_private())
+        {
+            if let Some(job) = &mut self.navigation.direct_previews {
+                job.invalidated.insert(channel);
+            }
+            self.emit(Event::DirectPreviewInvalidated(channel));
+        }
         if name == "MESSAGE_ACK"
             && data.get("manual").and_then(Value::as_bool) == Some(true)
             && self
@@ -1952,6 +2062,25 @@ impl Worker {
     }
     pub(super) fn navigation_event(&mut self, event: NavigationEvent) {
         match event {
+            NavigationEvent::DirectPreviews {
+                request_id,
+                mut previews,
+            } => {
+                if !self
+                    .navigation
+                    .direct_previews
+                    .as_ref()
+                    .is_some_and(|job| job.request_id == request_id)
+                {
+                    return;
+                }
+                let job = self.navigation.direct_previews.take().unwrap();
+                previews.retain(|preview| !job.invalidated.contains(&preview.channel_id));
+                self.emit(Event::DirectPreviews {
+                    request_id,
+                    previews,
+                });
+            }
             NavigationEvent::ArchivedThreads {
                 epoch,
                 token,

@@ -285,7 +285,7 @@ case "$scenario" in
         screenshot chat-button-restored
         ;;
     forum)
-        click 80 425
+        click 80 397
         screenshot forum-activity
         click 273 373
         screenshot forum-next-page

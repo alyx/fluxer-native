@@ -10,8 +10,8 @@ mod worker;
 
 pub use attachments::{AttachmentId, AttachmentPreview, AttachmentStatus, StagedAttachment};
 pub use navigation::{
-    HistorySnapshot, MentionFilters, MentionsSnapshot, PinnedMessage, PinsSnapshot, SearchScope,
-    SearchSnapshot, SearchSort, SearchStatus,
+    DirectPreview, HistorySnapshot, MentionFilters, MentionsSnapshot, PinnedMessage, PinsSnapshot,
+    SearchScope, SearchSnapshot, SearchSort, SearchStatus,
 };
 
 pub use fluxer_core::{ClientState, Snowflake};
@@ -389,6 +389,10 @@ pub enum Command {
     },
     SelectGuild {
         guild_id: Snowflake,
+    },
+    LoadDirectPreviews {
+        request_id: u64,
+        channels: Vec<(Snowflake, Snowflake)>,
     },
     SelectChannel {
         channel_id: Snowflake,
@@ -831,6 +835,11 @@ pub enum Event {
     },
     Search(SearchSnapshot),
     Pins(PinsSnapshot),
+    DirectPreviews {
+        request_id: u64,
+        previews: Vec<DirectPreview>,
+    },
+    DirectPreviewInvalidated(Snowflake),
     History(HistorySnapshot),
     HistoryCacheEvicted(Snowflake),
     PinMutation {

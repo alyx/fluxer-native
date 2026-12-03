@@ -13,6 +13,8 @@ pub(super) struct ConversationDirectoryUi {
     direct_search: Entity<TextInput>,
     community_search: Entity<TextInput>,
     direct_filter: DirectFilter,
+    direct_preview_request: Option<u64>,
+    direct_previews: BTreeMap<Snowflake, fluxer_client::DirectPreview>,
 }
 
 impl ConversationDirectoryUi {
@@ -26,6 +28,8 @@ impl ConversationDirectoryUi {
             direct_search,
             community_search,
             direct_filter: DirectFilter::Recent,
+            direct_preview_request: None,
+            direct_previews: BTreeMap::new(),
         }
     }
 }
@@ -51,85 +55,40 @@ impl Fluxer {
                     .contains(&query)
             })
             .filter(|channel| filter != DirectFilter::Unread || self.state.is_unread(channel.id))
+            .map(|channel| (channel.last_message_id, channel.id))
             .collect();
-        channels.sort_by_key(|channel| (channel.last_message_id, channel.id));
+        channels.sort_unstable();
         if filter != DirectFilter::Older {
             channels.reverse();
         }
-        let mut rows = div()
-            .id("direct-directory-list")
+        let rows = if channels.is_empty() {
+            div()
+                .py_3()
+                .text_color(rgb(MUTED))
+                .child("No conversations to show.")
+                .into_any_element()
+        } else {
+            uniform_list(
+                "direct-directory-list",
+                channels.len(),
+                cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                    let visible = &channels[range];
+                    this.load_direct_previews(visible);
+                    visible
+                        .iter()
+                        .filter_map(|&(_, id)| {
+                            this.state
+                                .channels
+                                .get(&id)
+                                .map(|channel| this.direct_message_row(channel, cx))
+                        })
+                        .collect()
+                }),
+            )
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .flex()
-            .flex_col();
-        if channels.is_empty() {
-            rows = rows.child(
-                div()
-                    .py_3()
-                    .text_color(rgb(MUTED))
-                    .child("No conversations to show."),
-            );
-        }
-        for channel in channels {
-            let id = channel.id;
-            let name = self.display_channel_name(channel);
-            let preview = self
-                .state
-                .messages
-                .get(&id)
-                .and_then(|messages| messages.values().next_back())
-                .map(|message| {
-                    let doc = self.streamer_document(
-                        message,
-                        crate::message_markup::MessageContext::InlinePreview,
-                    );
-                    let text = doc.copy_range(0..doc.text.len(), &BTreeSet::new());
-                    if text.trim().is_empty() {
-                        "Attachment".to_owned()
-                    } else {
-                        text
-                    }
-                })
-                .unwrap_or_else(|| {
-                    if self.state.is_unread(id) {
-                        "Unread".into()
-                    } else {
-                        String::new()
-                    }
-                });
-            let row = div()
-                .id(("direct-directory", id.0))
-                .w_full()
-                .min_h(px(38.))
-                .flex()
-                .items_center()
-                .gap_2()
-                .border_b_1()
-                .border_color(rgb(BORDER))
-                .cursor_pointer()
-                .hover(|row| row.bg(rgb(HOVER)))
-                .child(div().flex_1().min_w_0().text_ellipsis().child(name))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_ellipsis()
-                        .text_color(rgb(MUTED))
-                        .child(preview),
-                )
-                .focus(|row| row.bg(rgb(SELECTED)).border_color(rgb(ACCENT)))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.selected_guild = None;
-                    this.select(id, cx);
-                    this.focus.focus(window);
-                }));
-            rows = rows.child(context_actions::trigger(
-                row,
-                context_actions::Target::Channel(id),
-                cx,
-            ));
-        }
+            .into_any_element()
+        };
         div()
             .flex_1()
             .min_w_0()
@@ -189,6 +148,202 @@ impl Fluxer {
                     }),
             )
             .into_any_element()
+    }
+
+    fn load_direct_previews(&mut self, visible: &[(Option<Snowflake>, Snowflake)]) {
+        if self.demo
+            || self
+                .conversation_directory_ui
+                .direct_preview_request
+                .is_some()
+        {
+            return;
+        }
+        let Some(controller) = &self.controller else {
+            return;
+        };
+        let channels: Vec<_> = visible
+            .iter()
+            .filter_map(|&(last, channel)| {
+                let last = last?;
+                let cached = self
+                    .state
+                    .messages
+                    .get(&channel)
+                    .is_some_and(|messages| messages.contains_key(&last))
+                    || self
+                        .conversation_directory_ui
+                        .direct_previews
+                        .get(&channel)
+                        .is_some_and(|preview| preview.last_message_id == last);
+                (!cached).then_some((channel, last))
+            })
+            .take(16)
+            .collect();
+        if channels.is_empty() {
+            return;
+        }
+        let request_id = fluxer_client::next_pending_message_id();
+        if controller
+            .send(Command::LoadDirectPreviews {
+                request_id,
+                channels,
+            })
+            .is_ok()
+        {
+            self.conversation_directory_ui.direct_preview_request = Some(request_id);
+        }
+    }
+
+    pub(super) fn direct_previews_ready(
+        &mut self,
+        request_id: u64,
+        previews: Vec<fluxer_client::DirectPreview>,
+    ) {
+        let ui = &mut self.conversation_directory_ui;
+        if ui.direct_preview_request == Some(request_id) {
+            ui.direct_preview_request = None;
+            for preview in previews {
+                ui.direct_previews.insert(preview.channel_id, preview);
+            }
+            ui.direct_previews
+                .retain(|channel, _| self.state.channels.contains_key(channel));
+        }
+    }
+
+    pub(super) fn invalidate_direct_preview(&mut self, channel: Snowflake) {
+        self.conversation_directory_ui
+            .direct_previews
+            .remove(&channel);
+    }
+
+    fn direct_message_row(
+        &self,
+        channel: &fluxer_core::Channel,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let id = channel.id;
+        let name = self.display_channel_name(channel);
+        let cached = self
+            .conversation_directory_ui
+            .direct_previews
+            .get(&id)
+            .filter(|preview| Some(preview.last_message_id) == channel.last_message_id);
+        let latest = self
+            .state
+            .messages
+            .get(&id)
+            .and_then(|messages| messages.values().next_back())
+            .filter(|message| {
+                channel
+                    .last_message_id
+                    .is_none_or(|last| message.id == last)
+            })
+            .map(AsRef::as_ref)
+            .or_else(|| cached.and_then(|preview| preview.message.as_ref()));
+        let preview = if let Some(message) = latest {
+            let text = self.streamer_preview(message);
+            if self
+                .state
+                .current_user
+                .as_ref()
+                .is_some_and(|user| user.id == message.author.id)
+                && channel.kind != ChannelType::PersonalNotes
+            {
+                format!("You: {text}")
+            } else if channel.kind == ChannelType::GroupDm {
+                format!(
+                    "{}: {text}",
+                    self.streaming().name(message.author.display_name())
+                )
+            } else {
+                text
+            }
+        } else if channel.last_message_id.is_none() {
+            "No messages yet".into()
+        } else if cached.is_some() || self.demo {
+            "Preview unavailable".into()
+        } else {
+            "Loading preview…".into()
+        };
+        let compact = self.compact_message_display(id);
+        let unread = self.state.is_unread(id);
+        let row = div()
+            .id(("direct-directory", id.0))
+            .w_full()
+            .h(px(if compact { 40. } else { 56. }))
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .border_b_1()
+            .border_color(rgb(BORDER))
+            .cursor_pointer()
+            .hover(|row| row.bg(rgb(HOVER)))
+            .focus(|row| row.bg(rgb(SELECTED)).border_color(rgb(ACCENT)))
+            .when(!compact && !self.streaming().hide_names, |row| {
+                row.child(
+                    div()
+                        .size(px(32.))
+                        .flex_shrink_0()
+                        .child(self.direct_message_avatar(channel, &name)),
+                )
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .line_height(px(18.))
+                    .child(div().text_ellipsis().child(name))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(rgb(MUTED))
+                            .text_ellipsis()
+                            .child(preview),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .size(px(6.))
+                    .rounded_full()
+                    .when(unread, |dot| dot.bg(rgb(ACCENT))),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.selected_guild = None;
+                this.select(id, cx);
+                this.focus.focus(window);
+            }));
+        context_actions::trigger(row, context_actions::Target::Channel(id), cx)
+    }
+
+    fn direct_message_avatar(&self, channel: &fluxer_core::Channel, name: &str) -> AnyElement {
+        let other = if channel.kind == ChannelType::PersonalNotes {
+            self.state.current_user.as_ref()
+        } else if channel.kind == ChannelType::Dm {
+            channel.recipients.iter().find(|recipient| {
+                self.state
+                    .current_user
+                    .as_ref()
+                    .is_none_or(|user| user.id != recipient.id)
+            })
+        } else {
+            None
+        };
+        if let Some(user) = other {
+            let user = self.state.users.get(&user.id).unwrap_or(user);
+            avatar_images::user_avatar(user, self.media_endpoint.as_deref(), 32.)
+        } else if channel.kind == ChannelType::GroupDm
+            && let Some(icon) =
+                avatar_images::group_icon(channel, self.media_endpoint.as_deref(), 32.)
+        {
+            icon
+        } else {
+            voice_avatar(name, channel.id, false, 32.)
+        }
     }
 
     pub(super) fn communities_directory(&mut self, cx: &mut Context<Self>) -> AnyElement {

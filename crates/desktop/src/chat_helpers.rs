@@ -507,8 +507,9 @@ pub fn preview(message: &Message) -> String {
     // source-keyed cache so a visible confirmation does not reparse each frame.
     let source = display_text(message);
     let key = format!(
-        "{}\0{}",
+        "{}\0{}\0{}",
         source,
+        !message.attachments.is_empty(),
         serde_json::to_string(&message.mentions).unwrap_or_default()
     );
     let mut cache = PREVIEW_CACHE

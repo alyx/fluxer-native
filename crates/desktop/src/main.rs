@@ -2097,6 +2097,13 @@ impl Fluxer {
                 }
                 Event::Search(snapshot) => self.on_search_snapshot(snapshot, cx),
                 Event::Pins(snapshot) => self.on_pins_snapshot(snapshot, cx),
+                Event::DirectPreviews {
+                    request_id,
+                    previews,
+                } => {
+                    self.direct_previews_ready(request_id, previews);
+                }
+                Event::DirectPreviewInvalidated(channel) => self.invalidate_direct_preview(channel),
                 Event::History(snapshot) => self.on_history_snapshot(snapshot, cx),
                 Event::HistoryCacheEvicted(channel) => {
                     self.search_ui.histories.remove(&channel);
@@ -2816,22 +2823,22 @@ impl Fluxer {
                 .collect(),
         );
         let threads_by_parent = self.threads_by_parent();
-        let mut direct_messages = self
+        let mut direct_messages: Vec<_> = self
             .state
             .channels
             .values()
-            .filter(|channel| channel.guild_id.is_none() && !channel.kind.is_thread())
-            .collect::<Vec<_>>();
-        direct_messages.sort_by_key(|channel| {
-            (
-                std::cmp::Reverse(self.state.selected_channel == Some(channel.id)),
-                std::cmp::Reverse(
-                    self.state.is_unread(channel.id) && !self.channel_notifications_muted(channel),
-                ),
-                std::cmp::Reverse(channel.last_message_id.unwrap_or(channel.id)),
-            )
+            .filter(|channel| {
+                channel.guild_id.is_none()
+                    && matches!(channel.kind, ChannelType::Dm | ChannelType::GroupDm)
+            })
+            .collect();
+        let has_unread_dms = direct_messages
+            .iter()
+            .any(|channel| self.state.is_unread(channel.id));
+        direct_messages.sort_unstable_by_key(|channel| {
+            std::cmp::Reverse((channel.last_message_id, channel.id))
         });
-        direct_messages.truncate(4);
+        direct_messages.truncate(3);
         div()
             .w(if window.viewport_size().width < px(550.) { window.viewport_size().width } else { px(214.) })
             .flex_shrink_0()
@@ -3085,6 +3092,12 @@ impl Fluxer {
                             cx.notify();
                         })))
                     .child(sidebar_button("direct-messages-navigation", "Direct messages")
+                        .justify_between()
+                        .when(has_unread_dms, |button| {
+                            button.text_color(rgb(TEXT))
+                                .child(div().size(px(6.)).flex_shrink_0().rounded_full().bg(rgb(ACCENT)))
+                                .tooltip(controls::tooltip("Unread direct messages"))
+                        })
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.selected_guild = None;
                             this.pane = Pane::DirectMessages;

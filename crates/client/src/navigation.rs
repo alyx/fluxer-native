@@ -1,6 +1,13 @@
 //! Detached server search/pins and contiguous visible message-history windows.
 use fluxer_core::{Channel, Message, Snowflake};
 
+#[derive(Clone, Debug)]
+pub struct DirectPreview {
+    pub channel_id: Snowflake,
+    pub last_message_id: Snowflake,
+    pub message: Option<Message>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SearchScope {
     #[default]

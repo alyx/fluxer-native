@@ -1957,6 +1957,12 @@ impl Worker {
                 }
                 self.snapshot();
             }
+            Command::LoadDirectPreviews {
+                request_id,
+                channels,
+            } => {
+                self.load_direct_previews(request_id, channels);
+            }
             Command::SelectChannel { channel_id } => {
                 self.supersede_invite_navigation();
                 self.cancel_open_dm();
