@@ -14,6 +14,7 @@ enum Filter {
 }
 pub(super) struct FriendsUi {
     filter: Filter,
+    search: Entity<TextInput>,
     group_selecting: bool,
     group_target: Option<Snowflake>,
     group_recipients: std::collections::BTreeSet<Snowflake>,
@@ -28,8 +29,11 @@ pub(super) struct FriendsUi {
 }
 impl FriendsUi {
     pub fn new(cx: &mut Context<Fluxer>) -> Self {
+        let search = cx.new(|cx| TextInput::new("Name or username", cx));
+        cx.observe(&search, |_, _, cx| cx.notify()).detach();
         Self {
             filter: Filter::Online,
+            search,
             group_selecting: false,
             group_target: None,
             group_recipients: std::collections::BTreeSet::new(),
@@ -45,6 +49,15 @@ impl FriendsUi {
     }
 }
 impl Fluxer {
+    pub(super) fn start_new_group_message(&mut self, cx: &mut Context<Self>) {
+        self.friends_ui.group_target = None;
+        self.friends_ui.group_selecting = true;
+        self.friends_ui.group_recipients.clear();
+        self.friends_ui.filter = Filter::All;
+        self.pane = Pane::Friends;
+        cx.notify();
+    }
+
     pub(super) fn add_friends_to_group(&mut self, channel: Snowflake, cx: &mut Context<Self>) {
         self.friends_ui.group_target = Some(channel);
         self.friends_ui.group_selecting = true;
@@ -176,7 +189,7 @@ impl Fluxer {
                 div()
                     .id("relationship-confirm-dialog")
                     .track_focus(&self.friends_ui.focus)
-                    .w(px(420.))
+                    .w(px(492.))
                     .p_5()
                     .rounded_lg()
                     .bg(rgb(PANEL))
@@ -216,7 +229,7 @@ impl Fluxer {
                     }))
                     .child(
                         div()
-                            .text_size(px(20.))
+                            .text_size(px(19.))
                             .font_weight(FontWeight::BOLD)
                             .child(title),
                     )
@@ -229,9 +242,9 @@ impl Fluxer {
                             .child(
                                 quiet_button("relationship-cancel", "Cancel")
                                     .bg(rgb(if !self.friends_ui.selected {
-                                        0x535064
+                                        0x36434a
                                     } else {
-                                        0x383a40
+                                        0x30383f
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_relationship_confirmation(window, cx)
@@ -254,6 +267,13 @@ impl Fluxer {
     }
     pub(super) fn friends_view(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let filter = self.friends_ui.filter;
+        let query = self
+            .friends_ui
+            .search
+            .read(cx)
+            .content
+            .trim()
+            .to_lowercase();
         let mut relationships: Vec<_> = self
             .state
             .relationships
@@ -263,7 +283,14 @@ impl Fluxer {
                     filter,
                     r.kind,
                     self.state.presences.get(&r.id).map(|p| p.status),
-                )
+                ) && (query.is_empty()
+                    || r.user
+                        .as_ref()
+                        .or_else(|| self.state.users.get(&r.id))
+                        .is_some_and(|user| {
+                            user.display_name().to_lowercase().contains(&query)
+                                || user.username.to_lowercase().contains(&query)
+                        }))
             })
             .cloned()
             .collect();
@@ -280,6 +307,8 @@ impl Fluxer {
             .overflow_y_scroll()
             .flex()
             .flex_col()
+            .w_full()
+            .max_w(px(800.))
             .px_5();
         if relationships.is_empty() {
             body = body.child(
@@ -318,25 +347,6 @@ impl Fluxer {
                 4 => "Outgoing friend request",
                 _ => "",
             };
-            let avatar = avatar_images::member_avatar(
-                &self.state,
-                id,
-                None,
-                &name,
-                self.media_endpoint.as_deref(),
-                false,
-                36.,
-            );
-            let avatar_target = self.profile_trigger(
-                div()
-                    .id(SharedString::from(format!("friend-avatar-{id}")))
-                    .size(px(36.))
-                    .child(avatar),
-                user.clone(),
-                None,
-                false,
-                cx,
-            );
             let name_art = emoji_sprites::unicode_text(&name, 14., window.scale_factor() > 1., cx);
             let name_target = self.profile_trigger(
                 div()
@@ -353,15 +363,20 @@ impl Fluxer {
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(avatar_target)
                 .child(
                     div()
                         .flex()
-                        .flex_col()
-                        .items_start()
+                        .flex_1()
+                        .items_center()
                         .min_w_0()
-                        .child(name_target)
-                        .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(label)),
+                        .child(div().flex_1().child(name_target))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(14.))
+                                .text_color(rgb(MUTED))
+                                .child(label),
+                        ),
                 );
             let mut actions = div().flex().items_center().gap_1();
             if relationship.kind == 1
@@ -468,8 +483,8 @@ impl Fluxer {
             body = body.child(
                 div()
                     .border_b_1()
-                    .border_color(rgb(0x3b3d45))
-                    .py_3()
+                    .border_color(rgb(0x3c454d))
+                    .py_2()
                     .flex()
                     .flex_col()
                     .child(
@@ -499,13 +514,13 @@ impl Fluxer {
             .flex_col()
             .child(
                 div()
-                    .h(px(60.))
+                    .h(px(44.))
                     .px_5()
                     .flex()
                     .items_center()
                     .gap_3()
                     .border_b_1()
-                    .border_color(rgb(PANEL))
+                    .border_color(rgb(BORDER))
                     .child(div().font_weight(FontWeight::BOLD).child("Friends"))
                     .when(!self.demo, |row| {
                         row.child(
@@ -567,7 +582,17 @@ impl Fluxer {
                                 cx.notify();
                             })),
                         )
-                    })
+                    }),
+            )
+            .child(
+                div()
+                    .mx_5()
+                    .max_w(px(760.))
+                    .pt_3()
+                    .flex()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
                     .children(
                         [
                             (Filter::Online, "Online"),
@@ -581,7 +606,8 @@ impl Fluxer {
                                 SharedString::from(format!("friends-filter-{label}")),
                                 label,
                             )
-                            .bg(rgb(if filter == value { 0x474851 } else { 0x2b2d31 }))
+                            .border_b_1()
+                            .border_color(rgb(if filter == value { ACCENT } else { BG }))
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.friends_ui.filter = value;
@@ -590,6 +616,17 @@ impl Fluxer {
                             ))
                         }),
                     ),
+            )
+            .child(
+                div()
+                    .mx_5()
+                    .max_w(px(760.))
+                    .pt_3()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_size(px(14.)).child("Find a person"))
+                    .child(self.friends_ui.search.clone()),
             )
             .child(body)
             .into_any_element()

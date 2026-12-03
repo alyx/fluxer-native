@@ -1404,7 +1404,10 @@ impl Fluxer {
                     None,
                 ));
             }
-            (Target::Channel(channel), "channel-open") => self.select(*channel, cx),
+            (Target::Channel(channel), "channel-open") => {
+                self.select(*channel, cx);
+                self.focus.focus(window);
+            }
             (Target::Channel(channel), "channel-join") => {
                 let guild_id = self.state.channels.get(channel).and_then(|c| c.guild_id);
                 self.command_if_live(

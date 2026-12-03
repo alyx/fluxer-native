@@ -159,7 +159,7 @@ impl Fluxer {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_3();
+            .gap_0();
         if state.loading {
             results = results.child("Loading communities…");
         }
@@ -259,9 +259,9 @@ impl Fluxer {
             }
             results = results.child(
                 div()
-                    .p_4()
-                    .rounded_md()
-                    .bg(rgb(PANEL))
+                    .py_3()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -281,14 +281,15 @@ impl Fluxer {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .p_5()
+            .px_5()
+            .py_3()
             .flex()
             .flex_col()
             .gap_3()
             .child(
                 div()
-                    .text_xl()
-                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child("Explore communities"),
             )
             .child(

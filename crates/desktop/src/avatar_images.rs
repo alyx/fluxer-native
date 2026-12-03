@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Static avatar/icon URLs follow AvatarUtils.ts. Images use the application's
 //! credential-free GPUI image client; built-in defaults never require HTTP.
-use fluxer_core::{ClientState, Guild, Snowflake, User, VoiceParticipant};
+#[cfg(test)]
+use fluxer_core::Guild;
+use fluxer_core::{ClientState, Snowflake, User, VoiceParticipant};
 use gpui::{http_client::Url, prelude::*, *};
 use serde_json::Value;
 use std::sync::{
@@ -168,6 +170,7 @@ pub(super) fn profile_avatar_url(
         media,
     )
 }
+#[cfg(test)]
 fn guild_icon_url(guild: &Guild, media: Option<&str>) -> Option<String> {
     media_url(
         media,
@@ -354,6 +357,7 @@ pub fn member_avatar(
 
 /// GuildAcronymUtils preserves punctuation/emoji while abbreviating Unicode
 /// letter/number/underscore runs; possessive 's before whitespace is removed.
+#[cfg(test)]
 fn guild_acronym(name: &str) -> String {
     let mut normalized = String::new();
     let chars: Vec<_> = name.chars().collect();
@@ -395,45 +399,6 @@ fn guild_acronym(name: &str) -> String {
         result
     }
 }
-fn community_fallback(name: &str, size: f32) -> AnyElement {
-    let acronym = guild_acronym(name);
-    let count = acronym.graphemes(true).count().clamp(1, 6);
-    let font_size = [18., 18., 16., 14., 12., 10.][count - 1] * size / 48.;
-    div()
-        .size_full()
-        .rounded(px(size * 0.3))
-        .bg(rgb(0x302d3b))
-        .text_color(rgb(0xece9f6))
-        .text_size(px(font_size))
-        .font_weight(FontWeight::MEDIUM)
-        .overflow_hidden()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(acronym)
-        .into_any_element()
-}
-pub fn community_icon(guild: &Guild, media: Option<&str>, size: f32) -> AnyElement {
-    let name = guild.name.clone();
-    let body = if let Some(url) = guild_icon_url(guild, media) {
-        let loading_name = name.clone();
-        img(url)
-            .size(px(size))
-            .rounded(px(size * 0.3))
-            .object_fit(ObjectFit::Cover)
-            .with_loading(move || community_fallback(&loading_name, size))
-            .with_fallback(move || community_fallback(&name, size))
-            .into_any_element()
-    } else {
-        community_fallback(&name, size)
-    };
-    div()
-        .size(px(size))
-        .flex_shrink_0()
-        .child(body)
-        .into_any_element()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{

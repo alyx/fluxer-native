@@ -269,7 +269,7 @@ impl Fluxer {
         div()
             .px_4()
             .py_1()
-            .bg(rgb(0x423759))
+            .bg(rgb(SELECTED))
             .flex()
             .items_center()
             .gap_3()
@@ -320,23 +320,17 @@ impl Fluxer {
                 })),
             )
         };
-        let mut content = div()
-            .max_w(px(720.))
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(heading("Streamer Mode"))
-            .child(row(
-                "streamer-manual",
-                "Turn on streaming privacy",
-                "Mask private details before sharing your screen or stream.",
-                prefs.manual_enabled,
-                |prefs, value| {
-                    prefs.manual_enabled = value;
-                    prefs.banner_dismissed = false;
-                },
-                cx,
-            ));
+        let mut content = div().max_w(px(720.)).flex().flex_col().gap_2().child(row(
+            "streamer-manual",
+            "Turn on streaming privacy",
+            "Mask private details before sharing your screen or stream.",
+            prefs.manual_enabled,
+            |prefs, value| {
+                prefs.manual_enabled = value;
+                prefs.banner_dismissed = false;
+            },
+            cx,
+        ));
         if cfg!(target_os = "linux") {
             content = content.child(row(
                 "streamer-auto",
@@ -469,7 +463,14 @@ mod tests {
         let state = ClientState::default();
         let mut cache = MessageCache::default();
         let render = |cache: &mut MessageCache, redaction| {
-            cache.get_with_redaction(&message, &state, None, MessageContext::Standard, redaction)
+            cache.get_with_redaction(
+                &message,
+                &state,
+                None,
+                MessageContext::Standard,
+                redaction,
+                false,
+            )
         };
         assert!(
             render(&mut cache, Redaction::default())

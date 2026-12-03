@@ -198,11 +198,14 @@ impl Fluxer {
             .map(|g| g.roles.clone())
             .unwrap_or_default();
         roles.sort_by(|a, b| b.position.cmp(&a.position).then(a.id.cmp(&b.id)));
-        let mut list = div().flex().flex_col().gap_1();
+        let mut list = div().flex().flex_col();
         for role in roles {
             let id = role.id;
             list = list.child(
                 controls::quiet_button(SharedString::from(format!("role-{id}")), role.name)
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .when(self.roles_ui.role == Some(id), |row| row.bg(rgb(SELECTED)))
                     .on_click(cx.listener(move |this, _, _, cx| this.select_role(Some(id), cx))),
             );
         }
@@ -290,7 +293,8 @@ impl Fluxer {
                 div()
                     .id("roles-dialog")
                     .track_focus(&self.roles_ui.focus)
-                    .w(px(700.))
+                    .w(px(800.))
+                    .max_w(relative(0.94))
                     .max_h(px(650.))
                     .p_5()
                     .rounded_lg()
@@ -300,9 +304,14 @@ impl Fluxer {
                     .gap_3()
                     .child(
                         div()
-                            .text_size(px(20.))
-                            .font_weight(FontWeight::BOLD)
-                            .child("Community Roles"),
+                            .h(px(44.))
+                            .flex()
+                            .items_center()
+                            .border_b_1()
+                            .border_color(rgb(BORDER))
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Community roles"),
                     )
                     .child(
                         div()

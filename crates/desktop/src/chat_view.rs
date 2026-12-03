@@ -147,15 +147,7 @@ impl Fluxer {
     }
 
     fn timeline_document(&mut self, message: &Message) -> Arc<message_markup::MessageDocument> {
-        let document = self.message_document(message, message_markup::MessageContext::Standard);
-        if fluxer_core::compact_messages(&self.state.user_settings) {
-            Arc::new(document.with_author_name(
-                message,
-                &self.streaming().name(message.author.display_name()),
-            ))
-        } else {
-            document
-        }
+        self.message_document(message, message_markup::MessageContext::Standard)
     }
 
     fn clear_chat_selection(
@@ -299,13 +291,44 @@ impl Fluxer {
         let timestamp_tooltip = message.timestamp.clone();
         let gutter = if is_pin {
             pin_system_message::gutter()
-        } else if fluxer_core::compact_messages(&self.state.user_settings) {
+        } else if self.compact_message_display(message.channel_id) {
             div()
-                .w(px(40.))
+                .id(("compact-author", id.0))
+                .w(px(if window.viewport_size().width < px(550.) {
+                    70.
+                } else {
+                    93.
+                }))
                 .flex_shrink_0()
-                .text_size(px(11.))
-                .text_color(rgb(MUTED))
-                .child(timestamp_label.clone())
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    self.profile_trigger(
+                        div()
+                            .id(("profile-name", id.0))
+                            .min_w_0()
+                            .text_ellipsis()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(crate::emoji_sprites::unicode_text(
+                                &self.streaming().name(message.author.display_name()),
+                                14.,
+                                window.scale_factor() > 1.,
+                                cx,
+                            )),
+                        message.author.clone(),
+                        self.state
+                            .channels
+                            .get(&message.channel_id)
+                            .and_then(|channel| channel.guild_id),
+                        crate::profile_triggers::message_is_webhook(&message),
+                        cx,
+                    ),
+                )
+                .tooltip(move |_, cx| {
+                    cx.new(|_| MessageTimestampTooltip(timestamp_tooltip.clone()))
+                        .into()
+                })
                 .into_any_element()
         } else if layout.starts_group {
             div()
@@ -362,19 +385,17 @@ impl Fluxer {
             .group(group)
             .track_focus(&row_focus)
             .px(px(16.))
-            .py(px(
-                if fluxer_core::compact_messages(&self.state.user_settings) {
-                    0.
-                } else {
-                    COZY_SPACING_Y
-                },
-            ))
+            .py(px(if self.compact_message_display(message.channel_id) {
+                0.
+            } else {
+                COZY_SPACING_Y
+            }))
             .text_size(px(fluxer_core::message_font_size(
                 &self.state.user_settings,
             )))
             .rounded_md()
-            .hover(|row| row.bg(rgb(0x25222f)))
-            .focus(|row| row.bg(rgb(0x2f293c)))
+            .hover(|row| row.bg(rgb(HOVER)))
+            .focus(|row| row.bg(rgb(SELECTED)))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -440,10 +461,8 @@ impl Fluxer {
                     .flex_col()
                     .gap_0()
                     .when(
-                        (layout.starts_group
-                            || fluxer_core::compact_messages(&self.state.user_settings))
-                            && (!fluxer_core::compact_messages(&self.state.user_settings)
-                                || !has_text)
+                        (layout.starts_group || self.compact_message_display(message.channel_id))
+                            && !self.compact_message_display(message.channel_id)
                             && !is_pin,
                         |body| {
                             body.child(
@@ -520,7 +539,9 @@ impl Fluxer {
                                         ),
                                 )
                                 .when(
-                                    !layout.starts_group && message.edited_timestamp.is_some(),
+                                    (!layout.starts_group
+                                        || self.compact_message_display(message.channel_id))
+                                        && message.edited_timestamp.is_some(),
                                     |body| {
                                         body.child(
                                             div()
@@ -533,6 +554,20 @@ impl Fluxer {
                                 ),
                         )
                     })
+                    .when(
+                        !has_text
+                            && !is_pin
+                            && self.compact_message_display(message.channel_id)
+                            && message.edited_timestamp.is_some(),
+                        |view| {
+                            view.child(
+                                div()
+                                    .text_size(px(10.))
+                                    .text_color(rgb(MUTED))
+                                    .child("(edited)"),
+                            )
+                        },
+                    )
                     .when(!is_pin, |view| {
                         view.child(rich_message::media(
                             &message,
@@ -609,9 +644,9 @@ impl Fluxer {
                                         .border_color(rgb(if reaction.me {
                                             ACCENT
                                         } else {
-                                            0x413b4c
+                                            BORDER
                                         }))
-                                        .bg(rgb(if reaction.me { 0x3c3256 } else { 0x2d2939 }))
+                                        .bg(rgb(if reaction.me { SELECTED } else { PANEL }))
                                         .on_click(
                                             cx.listener(move |this, _, _, cx| {
                                                 this.command(
@@ -650,21 +685,19 @@ impl Fluxer {
                         .px(px(20.))
                         .flex()
                         .items_center()
-                        .child(div().flex_1().h(px(2.)).bg(rgb(0x403a4c)))
                         .child(
                             div()
-                                .px_3()
+                                .pr_3()
                                 .text_size(px(12.))
                                 .text_color(rgb(MUTED))
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(label),
                         )
-                        .child(div().flex_1().h(px(2.)).bg(rgb(0x403a4c))),
+                        .child(div().flex_1().h(px(1.)).bg(rgb(BORDER))),
                 )
             })
             .when(
-                layout.space_before > 0
-                    && !fluxer_core::compact_messages(&self.state.user_settings),
+                layout.space_before > 0 && !self.compact_message_display(message.channel_id),
                 |entry| entry.child(div().h(px(layout.space_before as f32)).flex_shrink_0()),
             )
             .child(row)
@@ -676,6 +709,23 @@ impl Fluxer {
             .state
             .selected_channel
             .and_then(|id| self.state.channels.get(&id));
+        if channel.is_none() {
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap_3()
+                .child(heading("Choose a conversation"))
+                .child(muted("Select a channel or direct message to get started."))
+                .child(
+                    quiet_button("jump-to-conversation", "Jump to a conversation").on_click(
+                        cx.listener(|this, _, window, cx| this.open_quick_switcher(window, cx)),
+                    ),
+                )
+                .into_any_element();
+        }
         if let Some(channel) = channel {
             let gate = self.state.mature_content_gate(channel);
             if gate != fluxer_core::MatureContentGate::None {
@@ -718,7 +768,7 @@ impl Fluxer {
                             .px_3()
                             .py_2()
                             .rounded_md()
-                            .bg(rgb(ACCENT))
+                            .bg(rgb(ACCENT_FILL))
                             .cursor_pointer()
                             .child("Proceed")
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -743,7 +793,19 @@ impl Fluxer {
             .filter(|channel| channel.kind.is_voice())
             .map(|channel| channel.id);
         let title = channel
-            .map(|c| format!("{} {}", if c.kind.is_voice() { "◉" } else { "#" }, c.name))
+            .map(|c| {
+                let name = self.display_channel_name(c);
+                if let Some(guild) = c.guild_id.and_then(|id| self.state.guilds.get(&id)) {
+                    format!(
+                        "{} / {}{}",
+                        guild.name,
+                        if c.kind.is_voice() { "◉" } else { "#" },
+                        name
+                    )
+                } else {
+                    name
+                }
+            })
             .unwrap_or("Choose a channel".into());
         let selected = self.state.selected_channel;
         let thread_parent = channel
@@ -912,18 +974,33 @@ impl Fluxer {
                             cx,
                         )
                     })
-                    .h(px(if self.pane == Pane::Call { 38. } else { 60. }))
+                    .min_h(px(if self.pane == Pane::Call { 38. } else { 44. }))
                     .flex_shrink_0()
-                    .px_5()
+                    .px(px(if window.viewport_size().width < px(550.) {
+                        7.
+                    } else {
+                        19.
+                    }))
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .justify_between()
                     .border_b_1()
-                    .border_color(rgb(PANEL))
+                    .border_color(rgb(BORDER))
+                    .when(window.viewport_size().width < px(550.), |view| {
+                        view.child(
+                            icon_button("open-navigation", Icon::More, "Open conversations")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.navigation_previous = window.focused(cx);
+                                    this.navigation_open = true;
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .child(div().font_weight(FontWeight::SEMIBOLD).min_w_0().child(
                         crate::emoji_sprites::unicode_text(
                             &title,
-                            18.,
+                            15.,
                             window.scale_factor() > 1.,
                             cx,
                         ),
@@ -934,13 +1011,42 @@ impl Fluxer {
                             .and_then(|id| self.state.channels.get(&id))
                             .and_then(|c| c.topic.clone())
                             .filter(|t| !t.is_empty()),
-                        |view, topic| view.child(div().flex_1().min_w_0().px_3().child(topic)),
+                        |view, topic| {
+                            view.child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .text_ellipsis()
+                                    .px_3()
+                                    .child(topic),
+                            )
+                        },
                     )
                     .child(
                         div()
+                            .id("channel-header-actions")
+                            .min_w_0()
+                            .max_w_full()
                             .flex()
+                            .flex_wrap()
                             .items_center()
                             .gap_1()
+                            .when(window.viewport_size().width < px(1100.), |view| {
+                                view.w_full()
+                            })
+                            .when(window.viewport_size().width < px(550.), |view| {
+                                view.child(
+                                    icon_button(
+                                        "search-narrow",
+                                        Icon::Search,
+                                        "Search messages · Ctrl+F",
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| this.open_search(window, cx),
+                                    )),
+                                )
+                            })
                             .when_some(private_call, |view, channel| {
                                 view.child(
                                     quiet_button("start-private-call", "Start voice call")
@@ -1044,7 +1150,7 @@ impl Fluxer {
                             })
                             .when(has_guild_members || group_add.is_some(), |view| {
                                 view.child(quiet_button("members-toggle", "Members").on_click(
-                                    cx.listener(|this, _, _, cx| {
+                                    cx.listener(move |this, _, _, cx| {
                                         this.members_open = !this.members_open;
                                         this.members_request_generation =
                                             this.members_request_generation.wrapping_add(1);
@@ -1066,28 +1172,32 @@ impl Fluxer {
                                             None
                                         };
                                         this.members_scroll = UniformListScrollHandle::new();
-                                        this.command(
-                                            Command::SetMemberList {
-                                                channel_id: if this.members_open {
-                                                    this.state.selected_channel
-                                                } else {
-                                                    None
+                                        if has_guild_members {
+                                            this.command(
+                                                Command::SetMemberList {
+                                                    channel_id: if this.members_open {
+                                                        this.state.selected_channel
+                                                    } else {
+                                                        None
+                                                    },
+                                                    start: 0,
                                                 },
-                                                start: 0,
-                                            },
-                                            cx,
-                                        );
+                                                cx,
+                                            );
+                                        }
                                         cx.notify();
                                     }),
                                 ))
                             })
                             .child(self.inbox_button(cx))
-                            .child(
-                                icon_button("search", Icon::Search, "Search messages · Ctrl+F")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_search(window, cx)
-                                    })),
-                            )
+                            .when(window.viewport_size().width >= px(550.), |view| {
+                                view.child(
+                                    icon_button("search", Icon::Search, "Search messages · Ctrl+F")
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_search(window, cx)
+                                        })),
+                                )
+                            })
                             .child(
                                 icon_button("open-pins", Icon::Pin, "Pinned messages")
                                     .on_click(cx.listener(|this, _, _, cx| this.open_pins(cx))),
@@ -1422,12 +1532,13 @@ impl Fluxer {
                             .relative()
                             .flex()
                             .items_center()
-                            .gap_2()
-                            .p_2()
-                            .rounded_lg()
-                            .bg(rgb(0x302b3c))
+                            .gap_1()
+                            .p(px(4.))
+                            .min_h(px(42.))
+                            .rounded_md()
+                            .bg(rgb(0x1c2024))
                             .border_1()
-                            .border_color(rgb(0x40394d))
+                            .border_color(rgb(BORDER))
                             .child(self.attachment_button(cx))
                             .child(quiet_button("composer-sticker", "Stickers").on_click(
                                 cx.listener(|this, _, _, cx| {
@@ -1612,7 +1723,7 @@ impl Fluxer {
                         }))
                         .child(div().child(post.display_name()))
                         .when(!text.is_empty(), |view| {
-                            view.child(div().text_sm().text_color(rgb(0xb5bac1)).child(text))
+                            view.child(div().text_sm().text_color(rgb(MUTED)).child(text))
                         })
                         .on_click(cx.listener(move |this, _, _, cx| this.select(id, cx))),
                 );

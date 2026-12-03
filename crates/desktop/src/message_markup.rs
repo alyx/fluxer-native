@@ -62,10 +62,6 @@ pub struct MessageStyle {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum MessageTarget {
     Link(String),
-    Author {
-        channel: Snowflake,
-        message: Snowflake,
-    },
     User(Snowflake),
     Channel(Snowflake),
     Role(Snowflake),
@@ -130,70 +126,6 @@ pub struct MessageDocument {
     pub timestamps: Vec<crate::message_timestamp::Timestamp>,
 }
 impl MessageDocument {
-    /// A compact author's name shares the first text line and wrapping. Keep
-    /// source intact for Copy Message and shift all projected byte ranges.
-    #[cfg(test)]
-    pub fn with_author(&self, message: &Message) -> Self {
-        self.with_author_name(message, message.author.display_name())
-    }
-    pub fn with_author_name(&self, message: &Message, name: &str) -> Self {
-        // Block content starts on its own line, preserving code/quote/list
-        // indentation and backgrounds instead of absorbing it into the author.
-        let separator = if self.blocks.iter().any(|block| block.range.start == 0) {
-            '\n'
-        } else {
-            ' '
-        };
-        let prefix = format!("{name}{separator}");
-        let offset = prefix.len();
-        let mut doc = self.clone();
-        doc.text.insert_str(0, &prefix);
-        for span in &mut doc.spans {
-            span.range = span.range.start + offset..span.range.end + offset;
-        }
-        for timestamp in &mut doc.timestamps {
-            timestamp.range = timestamp.range.start + offset..timestamp.range.end + offset;
-        }
-        // Compact authors never participate in emoji-only sizing.
-        doc.jumbo_emojis = false;
-        for block in &mut doc.blocks {
-            block.range = block.range.start + offset..block.range.end + offset;
-            if let MessageBlockKind::ListItem { marker } = &mut block.kind {
-                *marker = marker.start + offset..marker.end + offset;
-            }
-            if let MessageBlockKind::Table { rows, .. } = &mut block.kind {
-                for cell in rows.iter_mut().flatten() {
-                    *cell = cell.start + offset..cell.end + offset;
-                }
-            }
-        }
-        doc.spans.splice(
-            0..0,
-            [
-                MessageSpan {
-                    range: 0..name.len(),
-                    style: MessageStyle {
-                        bold: true,
-                        ..Default::default()
-                    },
-                    target: Some(MessageTarget::Author {
-                        channel: message.channel_id,
-                        message: message.id,
-                    }),
-                    spoilers: vec![],
-                    custom_emoji: None,
-                },
-                MessageSpan {
-                    range: name.len()..offset,
-                    style: MessageStyle::default(),
-                    target: None,
-                    spoilers: vec![],
-                    custom_emoji: None,
-                },
-            ],
-        );
-        doc
-    }
     pub fn plain(source: &str) -> Self {
         let mut doc = Self {
             source: source.into(),
@@ -262,17 +194,9 @@ impl MessageDocument {
         selection: crate::timeline::TranscriptRange,
         revealed: &BTreeSet<u32>,
     ) -> String {
-        let Some(mut range) = selection.for_message(message, self.text.len()) else {
+        let Some(range) = selection.for_message(message, self.text.len()) else {
             return String::new();
         };
-        // Compact mode includes the author in the projected text. The
-        // transcript already prints the author's name in the header.
-        if let [author, separator, ..] = self.spans.as_slice()
-            && matches!(author.target, Some(MessageTarget::Author { .. }))
-            && author.range.start == 0
-        {
-            range.start = range.start.max(separator.range.end);
-        }
         self.copy_range(range, revealed)
     }
 
@@ -916,7 +840,15 @@ pub fn document_with_redaction(
     redaction: crate::streamer_mode::Redaction<'_>,
 ) -> MessageDocument {
     match parse_nodes(&message.content, context) {
-        Ok(nodes) => project(message, state, media, &nodes, context, redaction),
+        Ok(nodes) => project(
+            message,
+            state,
+            media,
+            &nodes,
+            context,
+            redaction,
+            fluxer_core::compact_messages(&state.user_settings),
+        ),
         Err(_) => {
             let mut doc = fallback_document(&message.content, redaction);
             doc.note("Parser error: literal source fallback");
@@ -941,6 +873,7 @@ fn project(
     nodes: &[Node],
     context: MessageContext,
     redaction: crate::streamer_mode::Redaction<'_>,
+    compact: bool,
 ) -> MessageDocument {
     let mut projector = Projector {
         doc: MessageDocument {
@@ -963,11 +896,8 @@ fn project(
         },
         next_spoiler: 0,
     };
-    projector.doc.jumbo_emojis = crate::emoji_presentation::jumbo(
-        nodes,
-        context == MessageContext::Standard,
-        &state.user_settings,
-    );
+    projector.doc.jumbo_emojis =
+        context == MessageContext::Standard && !compact && crate::emoji_presentation::jumbo(nodes);
     projector.doc.restricted_inline = context != MessageContext::Standard;
     projector.doc.emoji_autoplay = crate::emoji_presentation::autoplay(&state.user_settings, false);
     projector.doc.timestamp_preferences =
@@ -993,7 +923,14 @@ impl MessageCache {
         media: Option<&str>,
         context: MessageContext,
     ) -> Arc<MessageDocument> {
-        self.get_with_redaction(message, state, media, context, Default::default())
+        self.get_with_redaction(
+            message,
+            state,
+            media,
+            context,
+            Default::default(),
+            fluxer_core::compact_messages(&state.user_settings),
+        )
     }
 
     pub fn get_with_redaction(
@@ -1003,6 +940,7 @@ impl MessageCache {
         media: Option<&str>,
         context: MessageContext,
         redaction: crate::streamer_mode::Redaction<'_>,
+        compact: bool,
     ) -> Arc<MessageDocument> {
         let position = self
             .parsed
@@ -1047,7 +985,7 @@ impl MessageCache {
         time_preferences.locale.hash(&mut hash);
         time_preferences.hour12.hash(&mut hash);
         crate::emoji_presentation::autoplay(&state.user_settings, false).hash(&mut hash);
-        fluxer_core::compact_messages(&state.user_settings).hash(&mut hash);
+        compact.hash(&mut hash);
         dependencies(&nodes, &resolver, &mut hash);
         let fingerprint = hash.finish();
         let key = (message.channel_id, message.id, context);
@@ -1056,7 +994,9 @@ impl MessageCache {
         {
             return doc.clone();
         }
-        let doc = Arc::new(project(message, state, media, &nodes, context, redaction));
+        let doc = Arc::new(project(
+            message, state, media, &nodes, context, redaction, compact,
+        ));
         self.documents.insert(key, (fingerprint, doc.clone()));
         while self.documents.len() > 256 {
             let key = *self.documents.keys().next().unwrap();
@@ -1137,7 +1077,7 @@ mod tests {
         assert_eq!(end, doc.text.len());
     }
     #[test]
-    fn table_cells_keep_unicode_alignment_selection_and_author_offsets() {
+    fn table_cells_keep_unicode_alignment_and_selection() {
         let source = "| Name | Value |\n| :--- | ---: |\n| 雪 | ||hidden|| |";
         let doc = render(source);
         let block = doc
@@ -1159,30 +1099,10 @@ mod tests {
             doc.copy_range(block.range.clone(), &BTreeSet::new()),
             "Name\tValue\n雪\t"
         );
-        let mut msg = message(source);
-        msg.author.username = "É".into();
-        let compact = doc.with_author(&msg);
-        let offset = compact.text.len() - doc.text.len();
-        let shifted = compact
-            .blocks
-            .iter()
-            .find_map(|b| {
-                if let MessageBlockKind::Table { rows, .. } = &b.kind {
-                    Some(rows)
-                } else {
-                    None
-                }
-            })
-            .unwrap();
-        assert_eq!(
-            shifted[1][0],
-            (rows[1][0].start + offset)..(rows[1][0].end + offset)
-        );
-        assert_eq!(compact.source, source);
     }
 
     #[test]
-    fn list_markers_keep_byte_ranges_and_shift_with_compact_author() {
+    fn list_markers_keep_byte_ranges() {
         let doc = render("3. outer 😄\n   1. inner");
         let markers: Vec<_> = doc
             .blocks
@@ -1205,14 +1125,6 @@ mod tests {
                 .iter()
                 .any(|range| &doc.text[range.clone()] == "a. ")
         );
-        let mut msg = message(&doc.source);
-        msg.author.username = "É".into();
-        let compact = doc.with_author(&msg);
-        let offset = compact.text.len() - doc.text.len();
-        for range in markers {
-            assert!(compact.blocks.iter().any(|b| matches!(&b.kind, MessageBlockKind::ListItem { marker } if *marker == ((range.start + offset)..(range.end + offset)))));
-        }
-        assert_eq!(compact.source, doc.source);
     }
     #[test]
     fn nested_ordered_markers_follow_css_and_continue_first_ordinal() {
@@ -1225,7 +1137,7 @@ mod tests {
         assert!(doc.text.contains("i. deep"));
     }
     #[test]
-    fn nested_lists_and_alert_keep_ranges_for_compact_author_and_copy() {
+    fn nested_lists_and_alert_keep_ranges_and_copy() {
         let source = "- outer 😄\n  - inner ||secret||\n\n> [!NOTE]\n> body";
         let doc = render(source);
         partition(&doc);
@@ -1244,18 +1156,6 @@ mod tests {
             !doc.copy_range(0..doc.text.len(), &BTreeSet::new())
                 .contains("secret")
         );
-        let mut msg = message(source);
-        msg.author.username = "Aléx".into();
-        let compact = doc.with_author(&msg);
-        partition(&compact);
-        let offset = compact.text.len() - doc.text.len();
-        assert!(
-            compact
-                .blocks
-                .iter()
-                .any(|b| b.range == ((nested.range.start + offset)..(nested.range.end + offset)))
-        );
-        assert_eq!(compact.source, source);
     }
     #[test]
     fn nested_unicode_formats_and_escapes_use_existing_ast() {
@@ -1336,12 +1236,12 @@ mod tests {
     }
 
     #[test]
-    fn compact_transcript_body_excludes_author_and_concealed_spoilers() {
+    fn transcript_body_excludes_concealed_spoilers() {
         use crate::timeline::{TextPosition, TextSelection};
 
         let source = "café\nsecond line ||hidden||!";
         let msg = message(source);
-        let doc = render(source).with_author_name(&msg, "Émilie");
+        let doc = render(source);
         let mut selection = TextSelection::default();
         selection.begin(TextPosition {
             message: msg.id,
@@ -1599,12 +1499,6 @@ mod tests {
         assert_eq!(
             doc.timestamps[1].range.start,
             doc.text.find("<t:1700000001").unwrap()
-        );
-        let message = Message::text(100.into(), 10.into(), Default::default(), source);
-        let compact = doc.with_author(&message);
-        assert_eq!(
-            &compact.text[compact.timestamps[0].range.clone()],
-            "<t:1700000000:D>"
         );
     }
     #[test]

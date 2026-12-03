@@ -6,7 +6,13 @@ use fluxer_core::{Member, PresenceStatus};
 impl Fluxer {
     pub(super) fn member_panel(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let Some(channel) = self.state.selected_channel else {
-            return div().into_any_element();
+            return div()
+                .w(px(220.))
+                .h_full()
+                .bg(rgb(PANEL))
+                .px_3()
+                .child(self.member_panel_header("Members".into(), cx))
+                .into_any_element();
         };
         if let Some(group) = self
             .state
@@ -20,11 +26,11 @@ impl Fluxer {
             let mut panel = div()
                 .w(px(220.))
                 .h_full()
-                .bg(rgb(0x2b2d31))
+                .bg(rgb(0x242a2f))
                 .flex()
                 .flex_col()
-                .p_3()
-                .child(div().child("Group members"));
+                .px_3()
+                .child(self.member_panel_header("Group members".into(), cx));
             if let Some(id) = me
                 && !self.demo
             {
@@ -78,7 +84,13 @@ impl Fluxer {
             return panel.into_any_element();
         }
         let Some(guild) = self.state.channels.get(&channel).and_then(|c| c.guild_id) else {
-            return div().into_any_element();
+            return div()
+                .w(px(220.))
+                .h_full()
+                .bg(rgb(PANEL))
+                .px_3()
+                .child(self.member_panel_header("Members".into(), cx))
+                .into_any_element();
         };
         let permitted = self.state.current_user.as_ref().is_some_and(|user| {
             self.state.permissions_for(channel, user.id).contains(
@@ -89,9 +101,18 @@ impl Fluxer {
         if !permitted {
             return div()
                 .w(px(220.))
+                .h_full()
+                .bg(rgb(PANEL))
+                .flex()
+                .flex_col()
                 .px_3()
-                .py_4()
-                .child("You cannot view members in this channel.")
+                .child(self.member_panel_header("Members".into(), cx))
+                .child(
+                    div()
+                        .py_3()
+                        .text_color(rgb(MUTED))
+                        .child("You cannot view members in this channel."),
+                )
                 .into_any_element();
         }
         let identity = self
@@ -147,35 +168,10 @@ impl Fluxer {
             .w(px(220.))
             .flex_shrink_0()
             .h_full()
-            .bg(rgb(0x2b2d31))
+            .bg(rgb(0x242a2f))
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .text_size(px(12.))
-                    .text_color(rgb(0xb5bac1))
-                    .child(label)
-                    .child(
-                        crate::controls::quiet_button("close-members", "×").on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.members_open = false;
-                                this.command(
-                                    Command::SetMemberList {
-                                        channel_id: None,
-                                        start: 0,
-                                    },
-                                    cx,
-                                );
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
+            .child(div().px_3().child(self.member_panel_header(label, cx)))
             .child(
                 div()
                     .relative()
@@ -232,6 +228,36 @@ impl Fluxer {
             )
             .into_any_element()
     }
+    fn member_panel_header(&self, label: String, cx: &mut Context<Self>) -> Div {
+        div()
+            .h(px(44.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .border_b_1()
+            .border_color(rgb(BORDER))
+            .text_size(px(12.))
+            .text_color(rgb(MUTED))
+            .child(div().flex_1().min_w_0().text_ellipsis().child(label))
+            .child(
+                crate::controls::quiet_button("close-members", "Close").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.members_open = false;
+                        this.members_request_generation =
+                            this.members_request_generation.wrapping_add(1);
+                        this.command(
+                            Command::SetMemberList {
+                                channel_id: None,
+                                start: 0,
+                            },
+                            cx,
+                        );
+                        cx.notify();
+                    },
+                )),
+            )
+    }
     fn member_row(
         &mut self,
         guild: Snowflake,
@@ -277,7 +303,7 @@ impl Fluxer {
                 .pb_1()
                 .text_size(px(11.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(0x949ba4))
+                .text_color(rgb(0xb0b9c1))
                 .child(format!("{} — {}", name.to_uppercase(), count))
                 .into_any_element();
         }
@@ -383,7 +409,7 @@ impl Fluxer {
                 .h(px(44.))
                 .px_2()
                 .rounded_md()
-                .hover(|s| s.bg(rgb(0x393b42)))
+                .hover(|s| s.bg(rgb(0x30383f)))
                 .flex()
                 .items_center()
                 .gap_2()
@@ -411,7 +437,7 @@ impl Fluxer {
                             v.child(
                                 div()
                                     .text_size(px(11.))
-                                    .text_color(rgb(0x949ba4))
+                                    .text_color(rgb(0xb0b9c1))
                                     .child(status_art),
                             )
                         }),
@@ -566,7 +592,7 @@ impl Fluxer {
                 div()
                     .id("kick-confirm-dialog")
                     .track_focus(&self.context.kick_focus)
-                    .w(px(420.))
+                    .w(px(492.))
                     .p_5()
                     .rounded_lg()
                     .bg(rgb(PANEL))
@@ -606,7 +632,7 @@ impl Fluxer {
                     }))
                     .child(
                         div()
-                            .text_size(px(20.))
+                            .text_size(px(19.))
                             .font_weight(FontWeight::BOLD)
                             .child(title),
                     )
@@ -619,9 +645,9 @@ impl Fluxer {
                             .child(
                                 crate::controls::quiet_button("kick-cancel", "Cancel")
                                     .bg(rgb(if !self.context.kick_selected {
-                                        0x535064
+                                        0x36434a
                                     } else {
-                                        0x383a40
+                                        0x30383f
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_kick_confirmation(window, cx)
@@ -673,7 +699,7 @@ impl Fluxer {
                 div()
                     .id("channel-delete-confirm-dialog")
                     .track_focus(&self.context.kick_focus)
-                    .w(px(420.))
+                    .w(px(492.))
                     .p_5()
                     .rounded_lg()
                     .bg(rgb(PANEL))
@@ -713,7 +739,7 @@ impl Fluxer {
                     }))
                     .child(
                         div()
-                            .text_size(px(20.))
+                            .text_size(px(19.))
                             .font_weight(FontWeight::BOLD)
                             .child("Delete channel"),
                     )
@@ -732,9 +758,9 @@ impl Fluxer {
                             .child(
                                 crate::controls::quiet_button("channel-delete-cancel", "Cancel")
                                     .bg(rgb(if !self.context.kick_selected {
-                                        0x535064
+                                        0x36434a
                                     } else {
-                                        0x383a40
+                                        0x30383f
                                     }))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.close_channel_delete_confirmation(window, cx)

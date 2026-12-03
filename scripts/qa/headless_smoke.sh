@@ -124,27 +124,34 @@ case "$scenario" in
         screenshot switcher-filtered
         wtype -s 150 -k Return
         screenshot selected-channel
-        click 290 684
+        click 202 684
         screenshot settings
-        click 90 324
+        click 90 326
         screenshot accessibility
-        click 934 182
+        click 864 173
         screenshot reduced-motion
         wtype -s 150 -k Escape
         screenshot settings-closed
         click 505 639
         wtype -s 150 'Sent by clicking the Send button.'
         screenshot send-button-draft
-        click 1230 640
+        click 1235 648
         screenshot send-button-sent
         wtype -s 150 'Sent by pressing Enter.' -k Return
         screenshot send-enter-sent
+        # Both sends must appear in the conversation and be selectable.
+        wl-copy "Clipboard sentinel"
+        python3 "$script_dir/headless_pointer.py" 292 244 600 308
+        wtype -s 150 -M ctrl -s 80 -k c -s 80 -m ctrl
+        timeout 3 wl-paste --no-newline > "$artifacts/sent-messages.txt"
+        rg -Fxq 'Sent by clicking the Send button.' "$artifacts/sent-messages.txt"
+        rg -Fxq 'Sent by pressing Enter.' "$artifacts/sent-messages.txt"
         ;;
     selection)
         # Snap to the newest messages before selecting across several rows.
         python3 "$script_dir/headless_pointer.py" 760 420 5000
         screenshot newest
-        python3 "$script_dir/headless_pointer.py" 380 232 715 562
+        python3 "$script_dir/headless_pointer.py" 292 247 650 578
         screenshot selected
         wtype -s 150 -M ctrl -s 80 -k c -s 80 -m ctrl
         timeout 3 wl-paste --no-newline > "$artifacts/selection.txt"
@@ -165,18 +172,18 @@ case "$scenario" in
         screenshot newest-again
         copy_from_menu() {
             wl-copy "Clipboard sentinel"
-            python3 "$script_dir/headless_pointer.py" "$2" 260 right
+            python3 "$script_dir/headless_pointer.py" "$2" 275 right
             screenshot "$1"
-            click "$(($2 + 85))" 377
+            click "$(($2 + 85))" 390
             timeout 3 wl-paste --no-newline > "$artifacts/$1.txt"
         }
-        copy_from_menu multi-message-menu 540
+        copy_from_menu multi-message-menu 500
         cmp "$artifacts/selection.txt" "$artifacts/multi-message-menu.txt"
-        python3 "$script_dir/headless_pointer.py" 380 260 482 260
-        copy_from_menu single-message-selection-menu 435
+        python3 "$script_dir/headless_pointer.py" 292 275 389 275
+        copy_from_menu single-message-selection-menu 352
         rg -qx 'Custom emoji: ?' "$artifacts/single-message-selection-menu.txt"
-        click 835 260
-        copy_from_menu whole-message-menu 540
+        click 835 275
+        copy_from_menu whole-message-menu 500
         rg -Fxq 'Custom emoji: <:native_wave:123456789012345678> and standard Unicode 👋. **Formatting remains selectable.**' \
             "$artifacts/whole-message-menu.txt"
         ;;
@@ -230,9 +237,9 @@ case "$scenario" in
         screenshot composer-shortcuts
         ;;
     media)
-        click 590 350
+        click 502 347
         screenshot video-playing
-        click 749 508
+        click 661 505
         screenshot video-focus
         wtype -s 150 -k Escape
         screenshot video-returned
@@ -240,7 +247,7 @@ case "$scenario" in
     stream)
         click 1020 62
         screenshot main-stage
-        click 535 605
+        click 450 605
         screenshot second-participant
         ;;
     fullscreen)
@@ -255,7 +262,7 @@ case "$scenario" in
         click 1190 52
         wait_for fullscreen_requests unset_fullscreen 1
         screenshot back-to-chat-restored
-        click 380 116
+        click 292 100
         screenshot returned-to-viewer
         click 1148 62
         wait_for fullscreen_requests set_fullscreen 2
@@ -278,11 +285,11 @@ case "$scenario" in
         screenshot chat-button-restored
         ;;
     forum)
-        click 134 302
+        click 80 425
         screenshot forum-activity
-        click 366 369
+        click 273 373
         screenshot forum-next-page
-        click 360 115
+        click 266 115
         screenshot forum-design
         wtype -s 150 -k Tab
         screenshot forum-tag-keyboard-focus
@@ -294,7 +301,7 @@ case "$scenario" in
         wtype -s 150 -k Tab
         wtype -s 150 -k Return
         screenshot forum-tags-cleared
-        click 387 159
+        click 288 160
         screenshot forum-newest
         wtype -s 150 -k Tab
         screenshot forum-keyboard-focus

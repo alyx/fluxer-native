@@ -23,14 +23,6 @@ impl Fluxer {
             .as_ref()
             .map(|user| self.streaming().name(user.display_name()).into_owned())
             .unwrap_or_else(|| "Your account".into());
-        let account_avatar = self
-            .state
-            .current_user
-            .as_ref()
-            .map(|user| {
-                crate::avatar_images::user_avatar(user, self.media_endpoint.as_deref(), 24.)
-            })
-            .unwrap_or_else(|| voice_avatar(&name, Snowflake::default(), false, 24.));
         let tooltip: SharedString = name.clone().into();
         div()
             .id("account-voice-dock")
@@ -251,7 +243,11 @@ impl Fluxer {
             })
             .child(
                 div()
-                    .h(px(36.))
+                    .h(px(46.))
+                    .px_1()
+                    .pt_1()
+                    .border_t_1()
+                    .border_color(rgb(BORDER))
                     .flex()
                     .items_center()
                     .gap_1()
@@ -261,39 +257,26 @@ impl Fluxer {
                             .flex_1()
                             .min_w_0()
                             .flex()
-                            .items_center()
-                            .gap_2()
+                            .flex_col()
+                            .items_start()
+                            .justify_center()
                             .tooltip(move |_, cx| {
                                 cx.new(|_| AccountTooltip(tooltip.clone())).into()
                             })
                             .child(
                                 div()
-                                    .id("account-profile-avatar")
-                                    .size(px(24.))
-                                    .child(account_avatar)
+                                    .id("account-profile-name")
+                                    .w_full()
+                                    .min_w_0()
+                                    .text_ellipsis()
+                                    .text_size(px(15.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(name)
                                     .when_some(self.state.current_user.clone(), |view, user| {
                                         self.profile_trigger(view, user, None, false, cx)
                                     }),
                             )
-                            .child(self.status_indicator(cx))
-                            .child(
-                                div().flex_1().min_w_0().flex().items_center().child(
-                                    div()
-                                        .id("account-profile-name")
-                                        .min_w_0()
-                                        .max_w_full()
-                                        .text_ellipsis()
-                                        .text_size(px(12.))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(name)
-                                        .when_some(
-                                            self.state.current_user.clone(),
-                                            |view, user| {
-                                                self.profile_trigger(view, user, None, false, cx)
-                                            },
-                                        ),
-                                ),
-                            ),
+                            .child(self.status_indicator(cx)),
                     )
                     .child(
                         icon_button(
@@ -400,6 +383,11 @@ impl Fluxer {
     ) -> AnyElement {
         let participants = self.state.voice_participants(channel);
         let connected = self.state.voice.channel_id == Some(channel);
+        let can_share = self.state.current_user.as_ref().is_some_and(|user| {
+            self.state
+                .permissions_for(channel, user.id)
+                .contains(fluxer_core::Permissions::STREAM)
+        });
         let guild = self
             .state
             .channels
@@ -407,14 +395,19 @@ impl Fluxer {
             .and_then(|channel| channel.guild_id);
         div()
             .flex_shrink_0()
-            .border_b_1()
-            .border_color(rgb(PANEL))
+            .mx_5()
+            .mt_3()
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded_md()
             .flex()
             .flex_col()
             .child(
                 div()
-                    .px_5()
-                    .py_2()
+                    .id(("voice-room-controls", channel.0))
+                    .px_3()
+                    .py_1()
+                    .overflow_x_scroll()
                     .flex()
                     .items_center()
                     .gap_2()
@@ -423,9 +416,56 @@ impl Fluxer {
                         div()
                             .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("In voice · {}", participants.len())),
+                            .child(format!("In voice · {}", self.channel_name(channel))),
                     )
-                    .child(div().flex_1())
+                    .child(div().flex_1().min_w(px(8.)))
+                    .when(connected, |view| {
+                        view.child(
+                            icon_button(
+                                ("room-mute", channel.0),
+                                if self.state.voice.muted {
+                                    Icon::MicOff
+                                } else {
+                                    Icon::Mic
+                                },
+                                if self.state.voice.muted {
+                                    "Unmute microphone"
+                                } else {
+                                    "Mute microphone"
+                                },
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.command(Command::SetMute(!this.state.voice.muted), cx)
+                            })),
+                        )
+                        .when(can_share || self.sharing, |view| {
+                            view.child(
+                                icon_button(
+                                    ("room-share", channel.0),
+                                    if self.sharing {
+                                        Icon::Stop
+                                    } else {
+                                        Icon::ScreenShare
+                                    },
+                                    if self.sharing {
+                                        "Stop sharing your screen"
+                                    } else {
+                                        "Share your screen"
+                                    },
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        if this.sharing {
+                                            this.command(Command::StopShare, cx);
+                                        } else {
+                                            this.pane = Pane::Screens;
+                                            this.command(Command::RefreshScreenSources, cx);
+                                        }
+                                    },
+                                )),
+                            )
+                        })
+                    })
                     .child(
                         quiet_button(
                             ("viewed-voice-call", channel.0),
@@ -456,8 +496,8 @@ impl Fluxer {
                     .id(("voice-participants", channel.0))
                     .max_h(px(180.))
                     .overflow_y_scroll()
-                    .px_5()
-                    .pb_3()
+                    .px_3()
+                    .pb_2()
                     .flex()
                     .flex_wrap()
                     .gap_2()
@@ -492,13 +532,8 @@ impl Fluxer {
                                     .when_some(menu_target, |view, target| {
                                         crate::context_actions::trigger(view, target, cx)
                                     })
-                                    .w(px(200.))
-                                    .min_h(px(58.))
-                                    .px_2()
-                                    .py_2()
-                                    .rounded_md()
-                                    .border_1()
-                                    .border_color(rgb(if speaking { 0x559b7c } else { PANEL }))
+                                    .min_h(px(32.))
+                                    .pr_2()
                                     .flex()
                                     .items_center()
                                     .gap_2()
@@ -506,13 +541,13 @@ impl Fluxer {
                                         self.profile_trigger(
                                             div()
                                                 .id(("voice-profile-avatar", index))
-                                                .size(px(32.))
+                                                .size(px(24.))
                                                 .child(crate::avatar_images::voice_avatar(
                                                     &participant,
                                                     guild,
                                                     self.media_endpoint.as_deref(),
                                                     speaking,
-                                                    32.,
+                                                    24.,
                                                 )),
                                             self.profile_user(
                                                 participant.user_id,
@@ -604,7 +639,6 @@ impl Fluxer {
     pub(super) fn voice_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         div().id("settings-body").flex_1().min_w_0().h_full().overflow_y_scroll().p_6()
             .child(div().w_full().max_w(px(720.)).flex().flex_col().gap_5()
-                .child(heading("Voice & audio"))
                 .child(audio_description("Changes apply immediately. Microphone testing starts only when you choose to test it."))
                 .child(audio_section("Devices").child(div().flex().items_center().justify_between().child(audio_description("Choose where you speak and listen."))
                     .child(icon_button("refresh-devices",Icon::Refresh,"Refresh audio devices").on_click(cx.listener(|this,_,_,cx|this.command(Command::RefreshDevices,cx)))))
@@ -793,7 +827,7 @@ impl Fluxer {
                                             "Share"
                                         },
                                     )
-                                    .bg(rgb(ACCENT))
+                                    .bg(rgb(ACCENT_FILL))
                                     .text_color(rgb(TEXT))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {

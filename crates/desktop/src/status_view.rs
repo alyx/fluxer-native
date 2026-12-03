@@ -98,20 +98,27 @@ impl Fluxer {
             .get("status")
             .and_then(serde_json::Value::as_str)
             .unwrap_or("online");
-        let color = match status {
-            "online" => 0x43b581,
-            "idle" => 0xfaa61a,
-            "dnd" => 0xf04747,
-            _ => 0x747f8d,
+        let (label, color) = match status {
+            "online" => ("Online", 0x43b581),
+            "idle" => ("Idle", 0xfaa61a),
+            "dnd" => ("Do not disturb", 0xf04747),
+            "invisible" => ("Invisible", 0x747f8d),
+            _ => ("Offline", 0x747f8d),
         };
-        button_base("self-status-picker")
-            .size(px(20.))
+        quiet_button("self-status-picker", label)
             .p_0()
-            .rounded_full()
+            .min_w_0()
             .flex()
+            .flex_row_reverse()
             .items_center()
-            .justify_center()
-            .child(div().size(px(10.)).rounded_full().bg(rgb(color)))
+            .gap_1()
+            .child(
+                div()
+                    .size(px(6.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .bg(rgb(color)),
+            )
             .tooltip(|_, cx| cx.new(|_| StatusTooltip).into())
             .on_click(cx.listener(|this, _, window, cx| this.open_status(window, cx)))
             .into_any_element()
@@ -503,7 +510,7 @@ impl Fluxer {
             let emoji_label = if emoji.is_some() { "" } else { "Choose emoji" };
             let editor = div()
                 .id("custom-status-dialog")
-                .w(px(420.))
+                .w(px(492.))
                 .p_5()
                 .rounded_lg()
                 .bg(rgb(PANEL))
@@ -513,7 +520,7 @@ impl Fluxer {
                 .gap_4()
                 .child(
                     div()
-                        .text_size(px(20.))
+                        .text_size(px(19.))
                         .font_weight(FontWeight::BOLD)
                         .child("Set a custom status"),
                 )
@@ -648,7 +655,7 @@ impl Fluxer {
                     .w(px(220.))
                     .p_2()
                     .rounded_lg()
-                    .bg(rgb(0x232428))
+                    .bg(rgb(0x242a2f))
                     .shadow_lg()
                     .flex()
                     .flex_col()
@@ -677,7 +684,7 @@ impl Fluxer {
                                 .bg(rgb(if selected == index {
                                     0x41424a
                                 } else {
-                                    0x232428
+                                    0x242a2f
                                 }))
                                 .flex()
                                 .items_center()
@@ -693,7 +700,7 @@ impl Fluxer {
                     .child(
                         div()
                             .rounded_md()
-                            .bg(rgb(if selected == 4 { 0x41424a } else { 0x232428 }))
+                            .bg(rgb(if selected == 4 { 0x41424a } else { 0x242a2f }))
                             .child(self.status_ui.duration_picker.clone()),
                     )
                     .child(
@@ -702,7 +709,7 @@ impl Fluxer {
                             .px_2()
                             .py_2()
                             .rounded_md()
-                            .bg(rgb(if selected == 5 { 0x41424a } else { 0x232428 }))
+                            .bg(rgb(if selected == 5 { 0x41424a } else { 0x242a2f }))
                             .flex()
                             .items_center()
                             .gap_2()
@@ -721,7 +728,7 @@ impl Fluxer {
                                 .px_2()
                                 .py_2()
                                 .rounded_md()
-                                .bg(rgb(if selected == 6 { 0x41424a } else { 0x232428 }))
+                                .bg(rgb(if selected == 6 { 0x41424a } else { 0x242a2f }))
                                 .child("Clear custom status")
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.select_status(6, window, cx)

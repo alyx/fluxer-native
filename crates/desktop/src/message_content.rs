@@ -76,12 +76,14 @@ impl Fluxer {
             effects: self.streaming(),
             invite: self.message_links.invite_endpoint(),
         };
+        let compact = self.compact_message_display(message.channel_id);
         self.message_content.cache.get_with_redaction(
             message,
             &self.state,
             self.media_endpoint.as_deref(),
             context,
             redaction,
+            compact,
         )
     }
     pub(super) fn message_text_input(
@@ -240,9 +242,9 @@ impl Fluxer {
                         .text_size(px(12.))
                         .max_w(px(140.))
                         .overflow_hidden()
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.jump_message(&source, cx)),
-                        ),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.jump_message_in_window(&source, window, cx)
+                        })),
                 )
                 .child(div().flex_1().min_w_0().child(input))
                 .into_any_element(),

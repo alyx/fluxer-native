@@ -170,7 +170,7 @@ fn card() -> Div {
     div()
         .p_4()
         .rounded_md()
-        .bg(rgb(0x25222e))
+        .bg(rgb(PANEL))
         .flex()
         .flex_col()
         .gap_2()

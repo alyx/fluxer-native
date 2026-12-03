@@ -388,7 +388,7 @@ impl Render for ContextMenu {
                     ContextMenuItem::Separator => div()
                         .h(px(9.))
                         .py_1()
-                        .child(div().h(px(1.)).bg(rgb(0x494151)))
+                        .child(div().h(px(1.)).bg(rgb(0x3c454d)))
                         .into_any_element(),
                     ContextMenuItem::Slider {
                         label,
@@ -408,7 +408,7 @@ impl Render for ContextMenu {
                             .px_2()
                             .py_1()
                             .rounded_md()
-                            .when(self.selected == Some(index), |row| row.bg(rgb(0x393144)))
+                            .when(self.selected == Some(index), |row| row.bg(rgb(0x334754)))
                             .when(!enabled, |row| row.opacity(0.45))
                             .child(
                                 div()
@@ -489,10 +489,10 @@ impl Render for ContextMenu {
                                         self.row_focus[index].as_ref().expect("enabled row focus"),
                                     )
                                     .when(self.selected == Some(index), |row| {
-                                        row.bg(rgb(if danger { 0x57313b } else { 0x443953 }))
+                                        row.bg(rgb(if danger { 0x57313b } else { 0x303940 }))
                                     })
                                     .hover(|row| {
-                                        row.bg(rgb(if danger { 0x57313b } else { 0x443953 }))
+                                        row.bg(rgb(if danger { 0x57313b } else { 0x303940 }))
                                     })
                             })
                             .child(div().flex_1().min_w_0().text_ellipsis().child(label))
@@ -510,7 +510,7 @@ impl Render for ContextMenu {
                                         .items_center()
                                         .justify_center()
                                         .text_size(px(12.))
-                                        .text_color(rgb(TEXT))
+                                        .text_color(rgb(if checked { BG } else { TEXT }))
                                         .child(if checked { "✓" } else { "" }),
                                 )
                             })
@@ -548,7 +548,7 @@ impl Render for ContextMenu {
                         .track_scroll(&self.scroll)
                         .rounded_lg()
                         .border_1()
-                        .border_color(rgb(0x4c4458))
+                        .border_color(rgb(0x3c454d))
                         .bg(rgb(PANEL))
                         .shadow_lg()
                         .text_size(px(13.))

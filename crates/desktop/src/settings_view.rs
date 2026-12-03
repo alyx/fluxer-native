@@ -22,6 +22,68 @@ pub(super) enum Section {
     Desktop,
 }
 
+type SettingsLink = (Section, &'static str, &'static str);
+
+const SETTINGS_GROUPS: &[(&str, &[SettingsLink])] = &[
+    (
+        "ACCOUNT",
+        &[
+            (Section::Profile, "settings-profile", "My profile"),
+            (
+                Section::AccountSessions,
+                "settings-account-sessions",
+                "Devices",
+            ),
+            (
+                Section::Connections,
+                "settings-connections",
+                "Linked accounts",
+            ),
+            (
+                Section::Commerce(CommerceView::Plutonium),
+                "settings-plutonium",
+                "Plutonium",
+            ),
+            (
+                Section::Commerce(CommerceView::Gifts),
+                "settings-gifts",
+                "Gifts & codes",
+            ),
+        ],
+    ),
+    (
+        "PREFERENCES",
+        &[
+            (Section::Appearance, "settings-appearance", "Appearance"),
+            (
+                Section::Accessibility,
+                "settings-accessibility",
+                "Accessibility",
+            ),
+            (
+                Section::MessagesMedia,
+                "settings-messages-media",
+                "Messages & media",
+            ),
+            (Section::Privacy, "settings-privacy", "Privacy & safety"),
+            (
+                Section::TrustedDomains,
+                "settings-trusted-domains",
+                "Trusted domains",
+            ),
+            (
+                Section::Notifications,
+                "settings-notifications",
+                "Notifications",
+            ),
+            (Section::StreamerMode, "settings-streamer", "Streamer mode"),
+            (Section::Voice, "settings-voice", "Voice & audio"),
+            (Section::Keybinds, "settings-keybinds", "Keybinds"),
+            (Section::Desktop, "settings-desktop", "Desktop"),
+        ],
+    ),
+];
+
 pub(super) struct SessionRevocation {
     target: String,
     title: String,
@@ -196,6 +258,8 @@ impl Fluxer {
         if section != Section::Connections {
             self.connection_unlink = None;
         }
+        self.interface.settings_navigation_open = false;
+        self.settings_logout = false;
         self.settings_section = section;
         self.pane = Pane::Settings;
         if section == Section::Connections && !self.demo {
@@ -314,7 +378,6 @@ impl Fluxer {
             .flex()
             .flex_col()
             .gap_4()
-            .child(div().text_size(px(22.)).child("Linked accounts"))
             .child(muted(
                 "Choose who can see your linked accounts on your profile.",
             ));
@@ -332,22 +395,23 @@ impl Fluxer {
                     let kind = item["type"].as_str().unwrap_or("").to_owned();
                     let id = item["id"].as_str().unwrap_or("").to_owned();
                     let flags = item["visibility_flags"].as_i64().unwrap_or(0);
-                    let mut row = div()
-                        .p_4()
-                        .bg(rgb(0x25222e))
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(format!(
-                            "{} · {}{}",
-                            name,
-                            kind,
-                            if item["verified"].as_bool() == Some(true) {
-                                " · Verified"
-                            } else {
-                                ""
-                            }
-                        ));
+                    let mut row =
+                        div()
+                            .p_4()
+                            .bg(rgb(PANEL))
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(format!(
+                                "{} · {}{}",
+                                name,
+                                kind,
+                                if item["verified"].as_bool() == Some(true) {
+                                    " · Verified"
+                                } else {
+                                    ""
+                                }
+                            ));
                     for (flag, label) in [(1, "Everyone"), (2, "Friends"), (4, "Community members")]
                     {
                         let enabled = flags & flag != 0 || (flag != 1 && flags & 1 != 0);
@@ -464,7 +528,6 @@ impl Fluxer {
             .flex()
             .flex_col()
             .gap_4()
-            .child(div().text_size(px(22.)).child("Devices"))
             .child(muted("Active sign-in sessions for your account"));
         if self.demo {
             body = body.child(muted("Sign in to view devices."));
@@ -495,7 +558,7 @@ impl Fluxer {
                     .join(" · ");
                     let mut row = div()
                         .p_4()
-                        .bg(rgb(0x25222e))
+                        .bg(rgb(PANEL))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -549,7 +612,7 @@ impl Fluxer {
         if let Some(pending) = &self.session_revocation {
             let mut dialog = div()
                 .p_4()
-                .bg(rgb(0x35303e))
+                .bg(rgb(SURFACE))
                 .flex()
                 .flex_col()
                 .gap_2()
@@ -616,6 +679,12 @@ impl Fluxer {
     }
 
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings_logout {
+            self.settings_logout = false;
+            self.focus.focus(window);
+            cx.notify();
+            return;
+        }
         if self.settings_section == Section::Profile {
             self.clear_avatar_editor(cx);
             self.clear_banner_editor(cx);
@@ -1002,7 +1071,7 @@ impl Fluxer {
                 div()
                     .w(px(340.))
                     .h(px(120.))
-                    .bg(rgb(0x514665))
+                    .bg(rgb(SELECTED))
                     .when_some(url, |v, url| {
                         v.child(img(url).w_full().h_full().object_fit(ObjectFit::Cover))
                     }),
@@ -1129,7 +1198,6 @@ impl Fluxer {
                     .max_w(px(620.))
                     .flex()
                     .flex_col()
-                    .child(settings_heading("My profile"))
                     .child(muted("Your profile is visible to others across Fluxer."))
                     .child(self.avatar_settings(cx))
                     .child(self.banner_settings(cx))
@@ -1179,7 +1247,10 @@ impl Fluxer {
             .into_any_element()
     }
 
-    pub(super) fn settings_shell(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn settings_shell(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.settings_logout {
+            return self.sign_out_confirmation(cx);
+        }
         let content = match self.settings_section {
             Section::Profile => self.profile_settings(cx),
             Section::AccountSessions => self.account_sessions_view(cx),
@@ -1198,131 +1269,262 @@ impl Fluxer {
                 .id("notification-settings-body")
                 .flex_1()
                 .min_w_0()
-                .h_full()
                 .overflow_y_scroll()
                 .p_6()
-                .child(div().max_w(px(720.)).child(self.notification_settings(cx)))
+                .child(div().max_w(px(636.)).child(self.notification_settings(cx)))
                 .into_any_element(),
         };
+        let narrow = window.viewport_size().width < px(640.);
+        let show_navigation = !narrow || self.interface.settings_navigation_open;
+        let show_content = !narrow || !self.interface.settings_navigation_open;
+        let title = SETTINGS_GROUPS
+            .iter()
+            .flat_map(|(_, links)| links.iter())
+            .find(|(section, _, _)| *section == self.settings_section)
+            .map_or("Settings", |(_, _, label)| *label);
         div()
             .flex_1()
             .min_w_0()
-            .h_full()
+            .min_h_0()
             .flex()
+            .when(show_navigation, |view| {
+                view.child(self.settings_navigation(narrow, cx))
+            })
+            .when(show_content, |view| {
+                view.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .h(px(44.))
+                                .px_4()
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .border_b_1()
+                                .border_color(rgb(BORDER))
+                                .when(narrow, |header| {
+                                    header.child(
+                                        icon_button(
+                                            "open-settings-navigation",
+                                            Icon::More,
+                                            "Settings sections",
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.interface.settings_navigation_open = true;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .text_size(px(16.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(title),
+                                )
+                                .child(
+                                    icon_button(
+                                        "close-settings",
+                                        Icon::Close,
+                                        "Close settings (Escape)",
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| this.close_settings(window, cx),
+                                    )),
+                                ),
+                        )
+                        .child(div().flex_1().min_h_0().min_w_0().flex().child(content)),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn settings_navigation(&self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .when(narrow, |nav| nav.flex_1().min_w_0())
+            .when(!narrow, |nav| {
+                nav.w(px(214.))
+                    .flex_shrink_0()
+                    .border_r_1()
+                    .border_color(rgb(BORDER))
+            })
+            .flex()
+            .flex_col()
+            .bg(rgb(self.interface.base_theme().panel()))
+            .child(
+                div()
+                    .h(px(44.))
+                    .px_3()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .child(
+                        div()
+                            .text_size(px(23.))
+                            .font_weight(FontWeight::BOLD)
+                            .child("Fluxer"),
+                    )
+                    .when(narrow, |header| {
+                        header.child(
+                            icon_button(
+                                "close-settings-navigation",
+                                Icon::Close,
+                                "Return to current settings page",
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.interface.settings_navigation_open = false;
+                                cx.notify();
+                            })),
+                        )
+                    }),
+            )
             .child(
                 div()
                     .id("settings-navigation")
-                    .w(px(200.))
-                    .flex_shrink_0()
-                    .h_full()
+                    .flex_1()
+                    .min_h_0()
                     .overflow_y_scroll()
-                    .bg(rgb(self.interface.base_theme().panel()))
-                    .p_4()
+                    .p_2()
                     .flex()
                     .flex_col()
-                    .gap_1()
-                    .child(
+                    .children(SETTINGS_GROUPS.iter().map(|(group, links)| {
                         div()
-                            .px_2()
-                            .py_3()
-                            .text_size(px(12.))
-                            .text_color(rgb(MUTED))
-                            .child("USER SETTINGS"),
-                    )
-                    .children(
-                        [
-                            (Section::Privacy, "settings-privacy", "Privacy & safety"),
-                            (Section::Profile, "settings-profile", "My profile"),
-                            (
-                                Section::Connections,
-                                "settings-connections",
-                                "Linked accounts",
-                            ),
-                            (
-                                Section::AccountSessions,
-                                "settings-account-sessions",
-                                "Devices",
-                            ),
-                            (
-                                Section::Commerce(CommerceView::Plutonium),
-                                "settings-plutonium",
-                                "Plutonium",
-                            ),
-                            (
-                                Section::Commerce(CommerceView::Gifts),
-                                "settings-gifts",
-                                "Gifts & codes",
-                            ),
-                            (Section::Appearance, "settings-appearance", "Appearance"),
-                            (
-                                Section::Accessibility,
-                                "settings-accessibility",
-                                "Accessibility",
-                            ),
-                            (
-                                Section::MessagesMedia,
-                                "settings-messages-media",
-                                "Messages & media",
-                            ),
-                            (
-                                Section::TrustedDomains,
-                                "settings-trusted-domains",
-                                "Trusted domains",
-                            ),
-                            (Section::StreamerMode, "settings-streamer", "Streamer Mode"),
-                            (Section::Desktop, "settings-desktop", "Desktop"),
-                            (Section::Keybinds, "settings-keybinds", "Keybinds"),
-                            (Section::Voice, "settings-voice", "Voice & audio"),
-                            (
-                                Section::Notifications,
-                                "settings-notifications",
-                                "Notifications",
-                            ),
-                        ]
-                        .into_iter()
-                        .filter(|(section, _, _)| {
-                            !matches!(section, Section::Commerce(_)) || self.commerce_visible()
-                        })
-                        .map(|(section, id, label)| {
-                            button_base(id)
-                                .w_full()
-                                .px_2()
-                                .py_2()
-                                .bg(rgb(if self.settings_section == section {
-                                    0x433d52
-                                } else {
-                                    self.interface.base_theme().panel()
-                                }))
-                                .child(label)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_settings(section, window, cx)
-                                }))
-                        }),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        quiet_button("settings-sign-out", "Sign out")
-                            .on_click(cx.listener(|this, _, _, cx| this.logout(cx))),
-                    ),
+                            .mb_3()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py_2()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(MUTED))
+                                    .child(*group),
+                            )
+                            .children(links.iter().filter_map(|&(section, id, label)| {
+                                if matches!(section, Section::Commerce(_))
+                                    && !self.commerce_visible()
+                                {
+                                    return None;
+                                }
+                                let selected = self.settings_section == section;
+                                Some(
+                                    quiet_button(id, label)
+                                        .w_full()
+                                        .text_size(px(15.))
+                                        .when(selected, |row| {
+                                            row.bg(rgb(SELECTED))
+                                                .text_color(rgb(TEXT))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                        })
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.open_settings(section, window, cx);
+                                        })),
+                                )
+                            }))
+                    })),
             )
-            .child(content)
             .child(
                 div()
-                    .pt_6()
-                    .pr_4()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
+                    .flex_shrink_0()
+                    .mx_2()
+                    .p_2()
+                    .border_t_1()
+                    .border_color(rgb(BORDER))
                     .child(
-                        icon_button("close-settings", Icon::Close, "Close settings (Escape)")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_settings(window, cx)),
-                            ),
-                    )
-                    .child(muted("ESC")),
+                        quiet_button("settings-sign-out", "Sign out")
+                            .w_full()
+                            .text_size(px(15.))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.settings_logout = true;
+                                this.focus.focus(window);
+                                cx.notify();
+                            })),
+                    ),
             )
             .into_any_element()
+    }
+
+    fn sign_out_confirmation(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex_1()
+            .p_4()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .w_full()
+                    .max_w(px(492.))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded_md()
+                    .bg(rgb(PANEL))
+                    .child(
+                        div()
+                            .h(px(47.))
+                            .px_4()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .border_b_1()
+                            .border_color(rgb(BORDER))
+                            .child(heading("Sign out of Fluxer?"))
+                            .child(
+                                icon_button("close-sign-out", Icon::Close, "Cancel sign out")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.close_settings(window, cx)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p_4()
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .child("You’ll need to sign in again on this device.")
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_end()
+                                    .gap_2()
+                                    .child(button("cancel-sign-out", "Cancel").on_click(
+                                        cx.listener(|this, _, window, cx| {
+                                            this.close_settings(window, cx)
+                                        }),
+                                    ))
+                                    .child(
+                                        button("confirm-sign-out", "Sign out")
+                                            .text_color(rgb(0xf5a6a6))
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.settings_logout = false;
+                                                this.logout(cx);
+                                            })),
+                                    ),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    pub(super) fn compact_message_display(&self, channel: Snowflake) -> bool {
+        self.state
+            .channels
+            .get(&channel)
+            .and_then(|channel| channel.guild_id)
+            .and_then(|community| self.conversation_scope.preference_key(community))
+            .and_then(|key| self.interface.community_compact(&key))
+            .unwrap_or_else(|| fluxer_core::compact_messages(&self.state.user_settings))
     }
 }
 
@@ -1331,7 +1533,7 @@ pub(super) fn setting_row(title: &str, description: &str, control: impl IntoElem
         .w_full()
         .py_4()
         .border_b_1()
-        .border_color(rgb(0x403a4c))
+        .border_color(rgb(BORDER))
         .flex()
         .items_center()
         .gap_4()
@@ -1360,10 +1562,9 @@ impl Fluxer {
         use crate::native_preferences::Shortcut;
         use fluxer_core::DisplaySetting;
         let pending = self.interface.server_pending;
-        let mut body = div().max_w(px(720.)).flex().flex_col().gap_2();
+        let mut body = div().max_w(px(636.)).flex().flex_col().gap_2();
         match self.settings_section {
             Section::Privacy => {
-                body = body.child(settings_heading("Privacy & safety"));
                 let settings = &self.state.user_settings;
                 if let Some(flags) = settings
                     .get("friend_source_flags")
@@ -1445,129 +1646,201 @@ impl Fluxer {
                     .interface
                     .font_draft
                     .unwrap_or_else(|| fluxer_core::message_font_size(&self.state.user_settings));
-                body =
-                    body.child(settings_heading("Appearance"))
-                        .child(muted("Base theme · saved on this device"))
-                        .child(
-                            div().flex().gap_2().mt_3().mb_4().children(
-                                [
-                                    (native_preferences::BaseTheme::Dark, "Dark"),
-                                    (native_preferences::BaseTheme::Coal, "Coal"),
-                                ]
-                                .into_iter()
-                                .map(|(theme, label)| {
-                                    let selected = self.interface.base_theme() == theme;
-                                    quiet_button(
+                let community = self
+                    .selected_guild
+                    .and_then(|id| self.state.guilds.get(&id))
+                    .and_then(|guild| {
+                        self.conversation_scope
+                            .preference_key(guild.id)
+                            .map(|key| (self.streaming().name(&guild.name).into_owned(), key))
+                    });
+                body = body
+                    .child(setting_row(
+                        "Base theme",
+                        "Saved on this device.",
+                        div().flex().gap_1().children(
+                            [
+                                (native_preferences::BaseTheme::Dark, "Dark"),
+                                (native_preferences::BaseTheme::Coal, "Coal"),
+                            ]
+                            .into_iter()
+                            .map(|(theme, label)| {
+                                choice_button(label, label, self.interface.base_theme() == theme)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.interface.set_base_theme(theme);
+                                        cx.notify();
+                                    }))
+                            }),
+                        ),
+                    ))
+                    .child(setting_row(
+                        "Message style",
+                        "Applies to direct messages and communities using your account default.",
+                        div().flex().gap_1().children(
+                            [(false, "Cozy"), (true, "Compact")].into_iter().map(
+                                |(value, label)| {
+                                    choice_button(
+                                        ("settings-message-style", usize::from(value)),
                                         label,
-                                        if selected {
-                                            format!("{label} ✓")
-                                        } else {
-                                            label.to_owned()
-                                        },
+                                        value == compact,
                                     )
-                                    .when(selected, |button| button.bg(rgb(ACCENT)))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {
-                                            this.interface.set_base_theme(theme);
+                                            if !pending && value != compact {
+                                                this.save_display_setting(
+                                                    DisplaySetting::Compact(value),
+                                                    cx,
+                                                );
+                                            }
+                                        },
+                                    ))
+                                },
+                            ),
+                        ),
+                    ))
+                    .child(
+                        div()
+                            .py_4()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(format!("Message text size · {size:.0}px")),
+                            )
+                            .child(div().mt_2().child(slider(
+                                "settings-font-size",
+                                size,
+                                8.,
+                                48.,
+                                1.,
+                                "Message text size",
+                                cx.listener(|this, size: &f32, _, cx| {
+                                    if !this.interface.server_pending {
+                                        this.interface.font_draft = Some(*size);
+                                        cx.notify();
+                                    }
+                                }),
+                            )))
+                            .child(
+                                div()
+                                    .mt_2()
+                                    .flex()
+                                    .justify_between()
+                                    .child(muted("8px"))
+                                    .child(muted("48px")),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                quiet_button(
+                                    "settings-apply-size",
+                                    if pending {
+                                        "Saving…"
+                                    } else {
+                                        "Apply text size"
+                                    },
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.save_display_setting(
+                                            DisplaySetting::FontSize(size as f64),
+                                            cx,
+                                        );
+                                    },
+                                )),
+                            )
+                            .when(self.interface.font_draft.is_some(), |row| {
+                                row.child(
+                                    quiet_button("settings-cancel-size", "Reset preview").on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.interface.font_draft = None;
+                                            cx.notify();
+                                        }),
+                                    ),
+                                )
+                            }),
+                    )
+                    .child(
+                        div().mt_4().p_4().rounded_md().bg(rgb(PANEL)).child(
+                            div()
+                                .text_size(px(size))
+                                .line_height(px(size * 1.375))
+                                .child(
+                                    "The quick brown fox jumps over the lazy dog.
+A preview of your message text size.",
+                                ),
+                        ),
+                    )
+                    .child(setting_row(
+                        "Navigation",
+                        "Choose how many communities appear in the sidebar.",
+                        div().flex().flex_wrap().gap_1().children(
+                            [(false, "Multi-community"), (true, "Dedicated")]
+                                .into_iter()
+                                .map(|(value, label)| {
+                                    choice_button(
+                                        ("settings-navigation-mode", usize::from(value)),
+                                        label,
+                                        value == self.interface.dedicated_navigation(),
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.interface.set_dedicated_navigation(value);
                                             cx.notify();
                                         },
                                     ))
                                 }),
-                            ),
-                        )
-                        .child(muted("Message presentation · saved to your account"))
-                        .child(setting_row(
-                            "Compact messages",
-                            "Hide avatars and reduce spacing between messages.",
-                            toggle("settings-compact", compact, "Compact messages").on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    if !pending {
-                                        this.save_display_setting(
-                                            DisplaySetting::Compact(!compact),
-                                            cx,
-                                        );
-                                    }
-                                }),
-                            ),
-                        ))
-                        .child(
+                        ),
+                    ))
+                    .when_some(community, |view, (name, key)| {
+                        let current = self.interface.community_compact(&key);
+                        view.child(
                             div()
-                                .py_4()
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(format!("Message text size · {size:.0}px")),
-                                )
-                                .child(div().mt_2().child(slider(
-                                    "settings-font-size",
-                                    size,
-                                    8.,
-                                    48.,
-                                    1.,
-                                    "Message text size",
-                                    cx.listener(|this, size: &f32, _, cx| {
-                                        if !this.interface.server_pending {
-                                            this.interface.font_draft = Some(*size);
-                                            cx.notify();
-                                        }
-                                    }),
-                                )))
-                                .child(
-                                    div()
-                                        .mt_2()
-                                        .flex()
-                                        .justify_between()
-                                        .child(muted("8px"))
-                                        .child(muted("48px")),
-                                ),
-                        )
-                        .child(
-                            div()
+                                .mt_4()
                                 .flex()
+                                .flex_col()
                                 .gap_2()
                                 .child(
-                                    quiet_button(
-                                        "settings-apply-size",
-                                        if pending {
-                                            "Saving…"
-                                        } else {
-                                            "Apply text size"
-                                        },
-                                    )
-                                    .on_click(cx.listener(
-                                        move |this, _, _, cx| {
-                                            this.save_display_setting(
-                                                DisplaySetting::FontSize(size as f64),
-                                                cx,
-                                            );
-                                        },
-                                    )),
+                                    div()
+                                        .text_size(px(18.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(format!("Your settings for {name}")),
                                 )
-                                .when(self.interface.font_draft.is_some(), |row| {
-                                    row.child(
-                                        quiet_button("settings-cancel-size", "Reset preview")
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.interface.font_draft = None;
-                                                cx.notify();
-                                            })),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div().mt_4().p_4().rounded_md().bg(rgb(0x25222e)).child(
-                                div()
-                                    .text_size(px(size))
-                                    .line_height(px(size * 1.375))
-                                    .child(
-                                        "The quick brown fox jumps over the lazy dog.
-A preview of your message text size.",
+                                .child(muted("Message style for this community on this device."))
+                                .child(
+                                    div().flex().flex_wrap().gap_1().children(
+                                        [
+                                            (None, "Use account default"),
+                                            (Some(false), "Cozy"),
+                                            (Some(true), "Compact"),
+                                        ]
+                                        .into_iter()
+                                        .enumerate()
+                                        .map(
+                                            |(index, (value, label))| {
+                                                let key = key.clone();
+                                                choice_button(
+                                                    ("settings-community-style", index),
+                                                    label,
+                                                    value == current,
+                                                )
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.interface
+                                                        .set_community_compact(key.clone(), value);
+                                                    cx.notify();
+                                                }))
+                                            },
+                                        ),
                                     ),
-                            ),
-                        );
+                                ),
+                        )
+                    });
             }
             Section::Accessibility => {
                 let reduced = self.interface.reduced_motion();
-                body=body.child(settings_heading("Accessibility")).child(muted("Motion preferences · saved on this device"))
+                body=body.child(muted("Motion preferences · saved on this device"))
                     .child(setting_row("Reduce motion", "Pause automatic GIF animation in chat and search. Hover or open an image to play it intentionally.",toggle("settings-reduced-motion",reduced,"Reduce motion").on_click(cx.listener(|this,_,_,cx|{this.interface.toggle_motion();cx.notify();}))))
                     .child(div().mt_4().text_color(rgb(MUTED)).child("Message text size and compact display are available under Appearance."));
             }
@@ -1575,12 +1848,12 @@ A preview of your message text size.",
                 let autoplay = media_animation::gif_autoplay(&self.state.user_settings);
                 let animate_emoji =
                     crate::emoji_presentation::autoplay(&self.state.user_settings, false);
-                body=body.child(settings_heading("Messages & media")).child(muted("Animation preferences · saved to your account"))
+                body=body.child(muted("Animation preferences · saved to your account"))
                     .child(setting_row("Automatically play GIFs", "Play animated images without hovering. Reduced motion takes priority on this device.",toggle("settings-gif-autoplay",autoplay,"Automatically play GIFs").on_click(cx.listener(move|this,_,_,cx|{if !pending{this.save_display_setting(DisplaySetting::GifAutoplay(!autoplay),cx);}}))))
                     .child(setting_row("Animate custom emoji", "Play animated custom emoji automatically. Reduced motion takes priority on this device.",toggle("settings-animate-emoji",animate_emoji,"Animate custom emoji").on_click(cx.listener(move|this,_,_,cx|{if !pending{this.save_display_setting(DisplaySetting::AnimateEmoji(!animate_emoji),cx);}}))));
             }
             Section::TrustedDomains => {
-                body = body.child(settings_heading("Trusted domains")).child(muted(
+                body = body.child(muted(
                     "Save a domain from an external link warning. Remove it here to show warnings again.",
                 ));
                 match self
@@ -1652,14 +1925,13 @@ A preview of your message text size.",
                 let behavior = self.interface.window_behavior();
                 let linux = cfg!(target_os = "linux");
                 body = body
-                    .child(settings_heading("Desktop"))
                     .child(muted("Window preferences · saved on this device"))
                     .child(
                         div()
                             .mt_2()
                             .p_3()
                             .rounded_md()
-                            .bg(rgb(0x25222e))
+                            .bg(rgb(PANEL))
                             .text_size(px(13.))
                             .text_color(rgb(MUTED))
                             .child(self.desktop_tray_status()),
@@ -1734,7 +2006,7 @@ A preview of your message text size.",
                 }
             }
             Section::Keybinds => {
-                body = body.child(settings_heading("Keybinds")).child(muted(
+                body = body.child(muted(
                     "Shortcuts work while the native app is focused and are saved on this device.",
                 ));
                 for action in Shortcut::ALL {
@@ -1799,10 +2071,15 @@ A preview of your message text size.",
     }
 }
 
-fn settings_heading(title: &str) -> Div {
-    div()
-        .text_size(px(24.))
-        .font_weight(FontWeight::BOLD)
-        .mb_2()
-        .child(title.to_owned())
+fn choice_button(id: impl Into<ElementId>, label: &'static str, selected: bool) -> Stateful<Div> {
+    quiet_button(
+        id,
+        if selected {
+            format!("✓ {label}")
+        } else {
+            label.to_owned()
+        },
+    )
+    .text_size(px(14.))
+    .when(selected, |row| row.bg(rgb(SELECTED)).text_color(rgb(TEXT)))
 }

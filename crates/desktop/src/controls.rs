@@ -245,7 +245,7 @@ impl Render for ControlTooltip {
             .max_w(px(320.))
             .whitespace_normal()
             .rounded_md()
-            .bg(rgb(0x15121c))
+            .bg(rgb(RAIL))
             .text_color(rgb(TEXT))
             .text_size(px(12.))
             .child(self.0.clone())
@@ -278,10 +278,10 @@ pub(super) fn icon_button(
         .border_color(transparent_black())
         .focusable()
         .tab_stop(true)
-        .hover(|s| s.bg(rgb(0x3b3549)).text_color(rgb(TEXT)))
+        .hover(|s| s.bg(rgb(HOVER)).text_color(rgb(TEXT)))
         .focus(|s| {
             s.opacity(1.)
-                .bg(rgb(0x3b3549))
+                .bg(rgb(HOVER))
                 .text_color(rgb(TEXT))
                 .border_color(rgb(ACCENT))
         })
@@ -304,10 +304,10 @@ pub(super) fn quiet_button(
         .border_color(transparent_black())
         .focusable()
         .tab_stop(true)
-        .hover(|s| s.bg(rgb(0x3b3549)).text_color(rgb(TEXT)))
+        .hover(|s| s.bg(rgb(HOVER)).text_color(rgb(TEXT)))
         .focus(|s| {
             s.opacity(1.)
-                .bg(rgb(0x3b3549))
+                .bg(rgb(HOVER))
                 .text_color(rgb(TEXT))
                 .border_color(rgb(ACCENT))
         })
@@ -364,13 +364,13 @@ pub(super) fn toggle(
         .items_center()
         .when(enabled, |s| s.justify_end())
         .rounded_full()
-        .bg(rgb(if enabled { ACCENT } else { 0x514c5e }))
+        .bg(rgb(if enabled { ACCENT_FILL } else { SURFACE }))
         .cursor_pointer()
         .border_1()
-        .border_color(transparent_black())
+        .border_color(rgb(CONTROL_BORDER))
         .focusable()
         .tab_stop(true)
-        .focus(|s| s.border_color(rgb(TEXT)))
+        .focus(|s| s.border_color(rgb(ACCENT)))
         .tooltip(move |_, cx| cx.new(|_| ControlTooltip(label.clone())).into())
         .child(div().size(px(16.)).rounded_full().bg(rgb(TEXT)))
 }
@@ -454,7 +454,7 @@ pub(super) fn slider(
                 .top(px(12.))
                 .h(px(4.))
                 .rounded_full()
-                .bg(rgb(0x514c5e))
+                .bg(rgb(CONTROL_BORDER))
                 .child(
                     div()
                         .h_full()
@@ -505,18 +505,14 @@ pub(super) fn slider(
 }
 pub(super) fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
     vec![
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-Regular.ttf")),
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-Medium.ttf")),
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-SemiBold.ttf")),
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-Bold.ttf")),
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-Italic.ttf")),
-        std::borrow::Cow::Borrowed(include_bytes!(
-            "../assets/fonts/FluxerSans-MediumItalic.ttf"
-        )),
-        std::borrow::Cow::Borrowed(include_bytes!(
-            "../assets/fonts/FluxerSans-SemiBoldItalic.ttf"
-        )),
-        std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerSans-BoldItalic.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-Regular.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-Medium.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-Semibold.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-Bold.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-It.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-MediumIt.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-SemiboldIt.ttf")),
+        Cow::Borrowed(include_bytes!("../assets/fonts/SourceSans3-BoldIt.ttf")),
         std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerMono-Regular.ttf")),
         std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerMono-Bold.ttf")),
         std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/FluxerMono-Italic.ttf")),

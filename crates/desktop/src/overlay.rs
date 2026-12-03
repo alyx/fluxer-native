@@ -90,6 +90,11 @@ impl super::Fluxer {
         self.gif_picker.reset();
         self.sticker_picker_open = false;
         self.friends_ui = super::friends_view::FriendsUi::new(cx);
+        self.conversation_directory_ui =
+            super::conversation_directory::ConversationDirectoryUi::new(cx);
+        self.settings_logout = false;
+        self.collapsed_community = None;
+        self.collapsed_categories.clear();
         self.clear_session_revocation(cx);
         self.connections_request = None;
         self.connections_error = None;

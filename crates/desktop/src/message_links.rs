@@ -352,30 +352,6 @@ impl Fluxer {
             .map(|bounds| point(bounds.right(), bounds.top()))
             .unwrap_or_else(|| window.mouse_position());
         match target {
-            MessageTarget::Author { channel, message } => {
-                if let Some(message) = self
-                    .state
-                    .messages
-                    .get(channel)
-                    .and_then(|messages| messages.get(message))
-                    .cloned()
-                {
-                    let guild = self
-                        .state
-                        .channels
-                        .get(channel)
-                        .and_then(|channel| channel.guild_id);
-                    let webhook = crate::profile_triggers::message_is_webhook(&message);
-                    self.open_user_profile_at(
-                        message.author.clone(),
-                        guild,
-                        webhook,
-                        trigger_bounds.unwrap_or_else(|| Bounds::new(anchor, size(px(0.), px(0.)))),
-                        window,
-                        cx,
-                    );
-                }
-            }
             MessageTarget::User(id) => {
                 let user = self.profile_user(*id, &id.to_string());
                 let guild = self
@@ -502,13 +478,13 @@ impl Fluxer {
                 div()
                     .id("external-message-link-warning")
                     .track_focus(&self.message_links.focus)
-                    .w(px(460.))
+                    .w(px(492.))
                     .max_w(window.viewport_size().width - px(32.))
                     .p_5()
                     .rounded_lg()
                     .bg(rgb(PANEL))
                     .border_1()
-                    .border_color(rgb(0x4c4458))
+                    .border_color(rgb(BORDER))
                     .shadow_lg()
                     .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         // The URL's menu is nested in this warning's focus path.
@@ -583,7 +559,7 @@ impl Fluxer {
                             cx.stop_propagation();
                         }
                     }))
-                    .child(heading("External link warning"))
+                    .child(heading("Open external link?"))
                     .child(div().mt_3().text_sm().child(format!(
                             "You are about to leave {}.",
                             self.message_links
@@ -676,8 +652,8 @@ impl Fluxer {
                                     },
                                 )
                                 .track_focus(&self.message_links.visit)
-                                .bg(rgb(0x6f56d7))
-                                .text_color(rgb(TEXT))
+                                .bg(rgb(ACCENT_FILL))
+                                .text_color(rgb(ACCENT_INK))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.visit_message_link(window, cx),
                                 )),

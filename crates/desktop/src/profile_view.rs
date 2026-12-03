@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Compact profile surface. Display precedence follows features/user/models/Profile.ts;
 //! geometry follows UserProfileSurfaceGeometry.ts. Remote bio remains inert text.
+use crate::{ACCENT_FILL, SELECTED};
 use fluxer_client::{
     DirectMessageStatus, ProfileSnapshot, ProfileStatus, RelationshipAction,
     RelationshipMutationStatus,
@@ -660,8 +661,8 @@ impl ProfilePopup {
                             .overflow_y_scroll()
                             .track_scroll(&self.scroll)
                             .rounded_lg()
-                            .bg(rgb(0x232428))
-                            .text_color(rgb(0xf2f3f5))
+                            .bg(rgb(0x242a2f))
+                            .text_color(rgb(0xe7e9ea))
                             .shadow_lg()
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(|_, _, cx| cx.stop_propagation())
@@ -690,9 +691,9 @@ impl ProfilePopup {
                         .track_scroll(&self.scroll)
                         .rounded_lg()
                         .border_1()
-                        .border_color(rgb(0x4c4458))
-                        .bg(rgb(0x232428))
-                        .text_color(rgb(0xf2f3f5))
+                        .border_color(rgb(0x3c454d))
+                        .bg(rgb(0x242a2f))
+                        .text_color(rgb(0xe7e9ea))
                         .shadow_lg()
                         .on_mouse_down_out(
                             cx.listener(|this, _, window, cx| this.dismiss(window, cx)),
@@ -715,7 +716,7 @@ impl ProfilePopup {
                 .flex()
                 .flex_col()
                 .child(
-                    div().relative().h(px(105.)).bg(rgb(0x35363c)).child(
+                    div().relative().h(px(105.)).bg(rgb(0x30383f)).child(
                         div()
                             .absolute()
                             .left(px(10.))
@@ -723,8 +724,8 @@ impl ProfilePopup {
                             .size(px(88.))
                             .rounded_full()
                             .border_4()
-                            .border_color(rgb(0x232428))
-                            .bg(rgb(0x44464e)),
+                            .border_color(rgb(0x242a2f))
+                            .bg(rgb(0x3c454d)),
                     ),
                 )
                 .child(
@@ -735,8 +736,8 @@ impl ProfilePopup {
                         .flex()
                         .flex_col()
                         .gap_3()
-                        .child(div().w(px(145.)).h(px(18.)).rounded_md().bg(rgb(0x35363c)))
-                        .child(div().w(px(95.)).h(px(12.)).rounded_md().bg(rgb(0x35363c)))
+                        .child(div().w(px(145.)).h(px(18.)).rounded_md().bg(rgb(0x30383f)))
+                        .child(div().w(px(95.)).h(px(12.)).rounded_md().bg(rgb(0x30383f)))
                         .child(
                             div()
                                 .mt_2()
@@ -744,7 +745,7 @@ impl ProfilePopup {
                                 .items_center()
                                 .gap_2()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xb5bac1))
+                                .text_color(rgb(0xb0b9c1))
                                 .child(
                                     crate::controls::icon(crate::controls::Icon::Refresh, 14.)
                                         .with_animation(
@@ -792,8 +793,8 @@ impl Render for ProfilePopup {
                         .w(px(420.))
                         .p_5()
                         .rounded_lg()
-                        .bg(rgb(0x232428))
-                        .text_color(rgb(0xf2f3f5))
+                        .bg(rgb(0x242a2f))
+                        .text_color(rgb(0xe7e9ea))
                         .shadow_lg()
                         .flex()
                         .flex_col()
@@ -826,9 +827,9 @@ impl Render for ProfilePopup {
                                         .py_2()
                                         .rounded_md()
                                         .bg(rgb(if self.selected == 0 {
-                                            0x535064
+                                            0x36434a
                                         } else {
-                                            0x383a40
+                                            0x30383f
                                         }))
                                         .child("Cancel")
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -843,9 +844,9 @@ impl Render for ProfilePopup {
                                         .py_2()
                                         .rounded_md()
                                         .bg(rgb(if self.selected == 1 {
-                                            0x7289ef
+                                            SELECTED
                                         } else {
-                                            0x5865f2
+                                            ACCENT_FILL
                                         }))
                                         .child(title)
                                         .on_click(
@@ -963,7 +964,7 @@ impl Render for ProfilePopup {
         content = content.child(
             div()
                 .text_size(px(13.))
-                .text_color(rgb(0xb5bac1))
+                .text_color(rgb(0xb0b9c1))
                 .child(label(&self.streaming.name(&user.username), 13., cx)),
         );
         if !pronouns.is_empty() {
@@ -1007,7 +1008,7 @@ impl Render for ProfilePopup {
                         div()
                             .id(("profile-bio-link", index))
                             .cursor_pointer()
-                            .when(selected, |view| view.bg(rgb(0x535064)))
+                            .when(selected, |view| view.bg(rgb(0x36434a)))
                             .text_color(rgb(0x83bdf5))
                             .child(label(text, 13., cx))
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -1041,7 +1042,7 @@ impl Render for ProfilePopup {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xb5bac1))
+                            .text_color(rgb(0xb0b9c1))
                             .child(created.format("%b %-d, %Y").to_string()),
                     );
             }
@@ -1069,7 +1070,7 @@ impl Render for ProfilePopup {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xb5bac1))
+                            .text_color(rgb(0xb0b9c1))
                             .child(joined.format("%b %-d, %Y").to_string()),
                     );
             }
@@ -1087,7 +1088,7 @@ impl Render for ProfilePopup {
                         .id("profile-manage-roles")
                         .when(
                             self.selected == self.action_count() + self.bio_links.len(),
-                            |view| view.bg(rgb(0x535064)),
+                            |view| view.bg(rgb(0x36434a)),
                         )
                         .mt_2()
                         .cursor_pointer()
@@ -1118,7 +1119,7 @@ impl Render for ProfilePopup {
                                 .when(
                                     self.selected
                                         == self.action_count() + self.bio_links.len() + 1 + index,
-                                    |view| view.bg(rgb(0x535064)),
+                                    |view| view.bg(rgb(0x36434a)),
                                 )
                                 .px_2()
                                 .py_1()
@@ -1172,7 +1173,7 @@ impl Render for ProfilePopup {
                                     .flex()
                                     .items_center()
                                     .gap_1()
-                                    .bg(rgb(0x383a40))
+                                    .bg(rgb(0x30383f))
                                     .child(div().size(px(6.)).rounded_full().flex_shrink_0().bg(
                                         rgb(if role.color == 0 {
                                             0x99aab5
@@ -1190,7 +1191,7 @@ impl Render for ProfilePopup {
             content = content.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(0xb5bac1))
+                    .text_color(rgb(0xb0b9c1))
                     .child("Webhook identity"),
             );
         } else {
@@ -1200,7 +1201,7 @@ impl Render for ProfilePopup {
                         content = content.child(
                             div()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xb5bac1))
+                                .text_color(rgb(0xb0b9c1))
                                 .child("This profile has limited information."),
                         );
                     }
@@ -1223,9 +1224,9 @@ impl Render for ProfilePopup {
                                 .bg(rgb(
                                     if self.selected == 1 + usize::from(!self.full && !open.webhook)
                                     {
-                                        0x535064
+                                        0x36434a
                                     } else {
-                                        0x383a40
+                                        0x30383f
                                     },
                                 ))
                                 .child("Retry")
@@ -1239,7 +1240,7 @@ impl Render for ProfilePopup {
                     content = content.child(
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(0xb5bac1))
+                            .text_color(rgb(0xb0b9c1))
                             .child("Loading profile…"),
                     );
                 }
@@ -1256,9 +1257,9 @@ impl Render for ProfilePopup {
                     .rounded_md()
                     .text_size(px(12.))
                     .bg(rgb(if self.selected == 1 {
-                        0x535064
+                        0x36434a
                     } else {
-                        0x383a40
+                        0x30383f
                     }))
                     .child("View full profile")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -1285,9 +1286,9 @@ impl Render for ProfilePopup {
                                 !self.full && self.open.as_ref().is_some_and(|o| !o.webhook),
                             ) + usize::from(self.failed())
                         {
-                            0x7289ef
+                            SELECTED
                         } else {
-                            0x5865f2
+                            ACCENT_FILL
                         },
                     ))
                     .text_size(px(12.))
@@ -1318,9 +1319,9 @@ impl Render for ProfilePopup {
                             ) + usize::from(self.failed())
                                 + usize::from(open.can_message)
                         {
-                            0x535064
+                            0x36434a
                         } else {
-                            0x383a40
+                            0x30383f
                         },
                     ))
                     .text_size(px(12.))
@@ -1356,9 +1357,9 @@ impl Render for ProfilePopup {
                                 + usize::from(open.can_message)
                                 + usize::from(open.friend_action.is_some())
                         {
-                            0x535064
+                            0x36434a
                         } else {
-                            0x232428
+                            0x242a2f
                         },
                     ))
                     .child(if open.blocked { "Unblock" } else { "Block" })
@@ -1402,9 +1403,9 @@ impl Render for ProfilePopup {
                 .py_1()
                 .rounded_md()
                 .bg(rgb(if self.selected == 0 {
-                    0x535064
+                    0x36434a
                 } else {
-                    0x383a40
+                    0x30383f
                 }))
                 .text_size(px(12.))
                 .child(if self.copied {
@@ -1438,7 +1439,7 @@ impl Render for ProfilePopup {
                     .top(px(55.))
                     .size(px(88.))
                     .rounded_full()
-                    .bg(rgb(0x232428))
+                    .bg(rgb(0x242a2f))
                     .p_1()
                     .child(avatar),
             );

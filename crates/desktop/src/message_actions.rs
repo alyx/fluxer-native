@@ -435,7 +435,7 @@ impl Fluxer {
                 }
             }
             MessageAction::Jump => {
-                self.jump_message(&message, cx);
+                self.jump_message_in_window(&message, window, cx);
                 self.focus.focus(window);
             }
             MessageAction::Pin => {
@@ -497,8 +497,8 @@ impl Fluxer {
             .items_center()
             .rounded_md()
             .border_1()
-            .border_color(rgb(0x5a526b))
-            .bg(rgb(0x302b3d))
+            .border_color(rgb(0x3c454d))
+            .bg(rgb(0x2b3238))
             .shadow_md()
             .invisible()
             .group_hover(group, |style| style.visible())
@@ -572,7 +572,7 @@ impl Fluxer {
                         .rounded_lg()
                         .bg(rgb(PANEL))
                         .border_1()
-                        .border_color(rgb(0x4c4458))
+                        .border_color(rgb(0x3c454d))
                         .shadow_lg()
                         .capture_key_down(cx.listener(
                             move |this, event: &KeyDownEvent, window, cx| {
@@ -693,8 +693,8 @@ impl Fluxer {
                 } else {
                     TEXT
                 }))
-                .when(index == menu.selected, |row| row.bg(rgb(0x443953)))
-                .hover(|row| row.bg(rgb(0x443953)))
+                .when(index == menu.selected, |row| row.bg(rgb(0x303940)))
+                .hover(|row| row.bg(rgb(0x303940)))
                 .child(icon(action.icon(), 16.))
                 .child(
                     if action == MessageAction::Copy && menu.selected_text.is_some() {
@@ -732,7 +732,7 @@ impl Fluxer {
             .p_1()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(0x4c4458))
+            .border_color(rgb(0x3c454d))
             .bg(rgb(PANEL))
             .shadow_lg()
             .on_mouse_down_out(

@@ -200,8 +200,7 @@ impl Fluxer {
             .h(px(240.))
             .overflow_y_scroll()
             .flex()
-            .flex_col()
-            .gap_1();
+            .flex_col();
         for (index, row) in self.bans_ui.rows.iter().enumerate() {
             let name = row["user"]["global_name"]
                 .as_str()
@@ -219,18 +218,17 @@ impl Fluxer {
             list = list.child(
                 div()
                     .id(("ban-row", index))
-                    .p_2()
-                    .rounded_md()
-                    .bg(rgb(if index == self.bans_ui.selected {
-                        0x535064
-                    } else {
-                        0x303138
-                    }))
+                    .px_2()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .when(index == self.bans_ui.selected, |row| row.bg(rgb(SELECTED)))
+                    .hover(|row| row.bg(rgb(HOVER)))
                     .cursor_pointer()
                     .child(self.streaming().name(&name).into_owned())
                     .child(
                         div()
-                            .text_color(rgb(0xaaaab3))
+                            .text_color(rgb(MUTED))
                             .child(format!("{reason} · {expires}")),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -255,7 +253,8 @@ impl Fluxer {
         let mut panel = div()
             .id("bans-dialog")
             .track_focus(&self.bans_ui.focus)
-            .w(px(480.))
+            .w(px(if self.bans_ui.confirm { 492. } else { 800. }))
+            .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
             .bg(rgb(PANEL))
@@ -264,9 +263,18 @@ impl Fluxer {
             .gap_3()
             .child(
                 div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("Community bans"),
+                    .h(px(44.))
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(if self.bans_ui.confirm {
+                        "Revoke ban"
+                    } else {
+                        "Banned members"
+                    }),
             );
         if self.bans_ui.confirm {
             panel = panel.child(format!(

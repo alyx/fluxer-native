@@ -75,9 +75,6 @@ impl BaseTheme {
     pub fn panel(self) -> u32 {
         if self == Self::Coal { 0x101010 } else { PANEL }
     }
-    pub fn rail(self) -> u32 {
-        if self == Self::Coal { 0x080808 } else { RAIL }
-    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -85,6 +82,9 @@ struct Preferences {
     streamer: Option<streamer_mode::Preferences>,
     reduced_motion: bool,
     base_theme: BaseTheme,
+    dedicated_navigation: bool,
+    community_compact: BTreeMap<String, bool>,
+    pinned_communities: BTreeSet<String>,
     shortcuts: [String; 5],
     window_behavior: WindowBehavior,
     search_history: BTreeMap<String, Vec<String>>,
@@ -95,6 +95,9 @@ impl Default for Preferences {
             streamer: None,
             reduced_motion: false,
             base_theme: BaseTheme::Dark,
+            dedicated_navigation: false,
+            community_compact: BTreeMap::new(),
+            pinned_communities: BTreeSet::new(),
             window_behavior: WindowBehavior::default(),
             search_history: BTreeMap::new(),
             shortcuts: ["ctrl-k", "ctrl-f", "ctrl-,", "ctrl-shift-m", "ctrl-shift-d"]
@@ -110,6 +113,7 @@ pub(super) struct NativePreferences {
     pub server_pending: bool,
     pub server_error: Option<String>,
     pub font_draft: Option<f32>,
+    pub settings_navigation_open: bool,
 }
 fn path() -> Option<std::path::PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
@@ -216,6 +220,7 @@ impl NativePreferences {
             server_pending: false,
             server_error: None,
             font_draft: None,
+            settings_navigation_open: false,
         }
     }
     pub fn streamer(&self) -> streamer_mode::Preferences {
@@ -272,6 +277,38 @@ impl NativePreferences {
     pub fn set_base_theme(&mut self, theme: BaseTheme) {
         let mut next = self.preferences.clone();
         next.base_theme = theme;
+        self.persist(next);
+    }
+    pub fn dedicated_navigation(&self) -> bool {
+        self.preferences.dedicated_navigation
+    }
+    pub fn set_dedicated_navigation(&mut self, dedicated: bool) {
+        let mut next = self.preferences.clone();
+        next.dedicated_navigation = dedicated;
+        self.persist(next);
+    }
+    pub fn community_compact(&self, key: &str) -> Option<bool> {
+        self.preferences.community_compact.get(key).copied()
+    }
+    pub fn community_pinned(&self, key: &str) -> bool {
+        self.preferences.pinned_communities.contains(key)
+    }
+    pub fn set_community_pinned(&mut self, key: String, pinned: bool) {
+        let mut next = self.preferences.clone();
+        if pinned {
+            next.pinned_communities.insert(key);
+        } else {
+            next.pinned_communities.remove(&key);
+        }
+        self.persist(next);
+    }
+    pub fn set_community_compact(&mut self, key: String, compact: Option<bool>) {
+        let mut next = self.preferences.clone();
+        if let Some(compact) = compact {
+            next.community_compact.insert(key, compact);
+        } else {
+            next.community_compact.remove(&key);
+        }
         self.persist(next);
     }
     pub fn reduced_motion(&self) -> bool {
@@ -520,6 +557,24 @@ mod tests {
         p.path = Some(path.join("impossible"));
         p.toggle_motion();
         assert!(p.reduced_motion());
+        assert!(p.error.is_some());
+    }
+    #[test]
+    fn community_pins_persist_and_failed_updates_keep_previous_value() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("interface.json");
+        let mut p = NativePreferences::new(true);
+        p.path = Some(path.clone());
+        p.set_community_pinned("instance-account-community".into(), true);
+        let saved: Preferences = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(
+            saved
+                .pinned_communities
+                .contains("instance-account-community")
+        );
+        p.path = Some(path.join("impossible"));
+        p.set_community_pinned("instance-account-community".into(), false);
+        assert!(p.community_pinned("instance-account-community"));
         assert!(p.error.is_some());
     }
     #[test]

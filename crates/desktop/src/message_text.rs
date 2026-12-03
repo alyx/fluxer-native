@@ -60,7 +60,6 @@ pub(super) fn target_at(
                 target,
                 MessageTarget::Link(_)
                     | MessageTarget::Channel(_)
-                    | MessageTarget::Author { .. }
                     | MessageTarget::User(_)
                     | MessageTarget::Role(_)
             )
@@ -110,7 +109,7 @@ pub(super) fn runs(
                 run.background_color = Some(rgb(0x25222b).into());
             }
             if span.style.subtext || span.style.quote_depth > 0 {
-                run.color = rgb(0xb1acbd).into();
+                run.color = rgb(MUTED).into();
             }
             if let Some(kind) = document.blocks.iter().find_map(|block| {
                 if block.range.start == span.range.start
@@ -123,16 +122,9 @@ pub(super) fn runs(
                 run.color = rgb(alert_color(kind)).into();
             }
             if let Some(target) = &span.target {
-                run.color = match target {
-                    MessageTarget::Author { .. } => base.color,
-                    MessageTarget::Link(_) => rgb(0x83bdf5).into(),
-                    _ => rgb(0xb5a7ef).into(),
-                };
-                if !matches!(
-                    target,
-                    MessageTarget::Link(_) | MessageTarget::Author { .. }
-                ) {
-                    run.background_color = Some(rgba(0x8873ee20).into());
+                run.color = rgb(ACCENT).into();
+                if !matches!(target, MessageTarget::Link(_)) {
+                    run.background_color = Some(rgba((ACCENT << 8) | 0x20).into());
                 }
             }
             if span.style.underline || matches!(span.target, Some(MessageTarget::Link(_))) {
@@ -243,17 +235,7 @@ fn paragraph_indent(document: &MessageDocument, paragraph: &Range<usize>) -> Pix
         + if alert { 16. } else { 0. })
 }
 fn heading_is_first(document: &MessageDocument, start: usize) -> bool {
-    let body_start = if document
-        .spans
-        .first()
-        .is_some_and(|span| matches!(span.target, Some(MessageTarget::Author { .. })))
-    {
-        document.spans.get(1).map_or(0, |span| span.range.end)
-    } else {
-        0
-    }
-    .min(start);
-    document.text[body_start..start].trim().is_empty()
+    document.text[..start].trim().is_empty()
 }
 /// CodeElements render literal code text. Only non-code spans participate in
 /// image replacement, bitmap painting, and emoji-driven row height.
@@ -911,7 +893,7 @@ pub(super) fn code_controls(
             .justify_between()
             .bg(rgb(0x25222b))
             .text_size(px(11.))
-            .text_color(rgb(0xa9a4b5))
+            .text_color(rgb(MUTED))
             .child(label)
             .child(
                 div()
@@ -920,7 +902,7 @@ pub(super) fn code_controls(
                     .cursor_pointer()
                     .focusable()
                     .tab_stop(true)
-                    .focus(|style| style.bg(rgb(0x514a5d)).text_color(rgb(0xffffff)))
+                    .focus(|style| style.bg(rgb(SELECTED)).text_color(rgb(0xffffff)))
                     .on_key_down(move |event, _, cx| {
                         if matches!(event.keystroke.key.as_str(), "enter" | "space") {
                             // GPUI dispatches the click on key-up; block parent
@@ -1006,12 +988,12 @@ pub(super) fn backgrounds(
                 point(left, top + cell.height - px(1.)),
                 size(right - left, px(1.)),
             ),
-            rgb(0x514c5b),
+            rgb(BORDER),
         ));
         if cell.x >= px(0.) {
             quads.push(fill(
                 Bounds::new(point(left, top), size(px(1.), cell.height)),
-                rgb(0x514c5b),
+                rgb(BORDER),
             ));
         }
     }
@@ -1061,7 +1043,7 @@ fn emoji_fallback() -> AnyElement {
         .items_center()
         .justify_center()
         .text_size(px(10.))
-        .text_color(rgb(0xa19bb3))
+        .text_color(rgb(MUTED))
         .child("◇")
         .into_any_element()
 }
@@ -1279,7 +1261,7 @@ mod tests {
         );
     }
     #[test]
-    fn first_heading_ignores_only_the_compact_author_prefix() {
+    fn first_heading_uses_the_start_of_the_message() {
         let doc = document("**prior** text\n# heading");
         let heading = doc
             .blocks
@@ -1287,22 +1269,13 @@ mod tests {
             .find(|b| matches!(b.kind, MessageBlockKind::Heading { .. }))
             .unwrap();
         assert!(!heading_is_first(&doc, heading.range.start));
-        let msg = Message::text(
-            100.into(),
-            10.into(),
-            User {
-                username: "É".into(),
-                ..Default::default()
-            },
-            "# heading",
-        );
-        let compact = document(&msg.content).with_author(&msg);
-        let heading = compact
+        let initial = document("# heading");
+        let heading = initial
             .blocks
             .iter()
             .find(|b| matches!(b.kind, MessageBlockKind::Heading { .. }))
             .unwrap();
-        assert!(heading_is_first(&compact, heading.range.start));
+        assert!(heading_is_first(&initial, heading.range.start));
     }
 
     #[test]
@@ -1490,76 +1463,6 @@ mod tests {
         assert!(doc.text.contains("let s=\"✨\";"));
     }
     #[test]
-    fn compact_author_preserves_source_spoilers_ranges_and_exact_hit_target() {
-        let message = Message::text(
-            100.into(),
-            10.into(),
-            User {
-                username: "Aléx 🙂".into(),
-                ..Default::default()
-            },
-            "**hello** https://example.test ||hidden||\n> quote",
-        );
-        let original = document(&message.content);
-        let doc = original.with_author(&message);
-        assert!(valid(&doc));
-        assert_eq!(doc.source, original.source);
-        let name = message.author.display_name();
-        assert_eq!(
-            target_at(&doc, &BTreeSet::new(), 0),
-            Some(MessageTarget::Author {
-                channel: message.channel_id,
-                message: message.id
-            })
-        );
-        assert!(target_at(&doc, &BTreeSet::new(), name.len()).is_none());
-        assert_eq!(
-            doc.blocks[0].range.start,
-            original.blocks[0].range.start + name.len() + 1
-        );
-        assert!(matches!(
-            target_at(&doc, &BTreeSet::new(), doc.text.find("https:").unwrap()),
-            Some(MessageTarget::Link(_))
-        ));
-        assert!(
-            !doc.copy_range(0..doc.text.len(), &BTreeSet::new())
-                .contains("hidden")
-        );
-        let styled = runs(&doc, &base(), &BTreeSet::new());
-        assert_eq!(styled[0].color, base().color);
-        assert!(styled[0].background_color.is_none());
-        assert_eq!(styled[0].font.weight, FontWeight::BOLD);
-        assert_eq!(
-            styled.iter().map(|run| run.len).sum::<usize>(),
-            doc.text.len()
-        );
-    }
-
-    #[test]
-    fn compact_author_keeps_initial_quote_and_code_in_their_own_paragraph() {
-        let message = Message::text(
-            100.into(),
-            10.into(),
-            User {
-                username: "Alex".into(),
-                ..Default::default()
-            },
-            "",
-        );
-        for source in ["> quoted text", "```rust\nlet example = 1;\n```"] {
-            let original = document(source);
-            assert_eq!(original.blocks[0].range.start, 0);
-            let doc = original.with_author(&message);
-            assert!(valid(&doc));
-            assert!(doc.text.starts_with("Alex\n"));
-            let content_start = "Alex\n".len();
-            assert!(paragraph_indent(&doc, &(content_start..doc.text.len())) > px(0.));
-            assert_eq!(paragraph_indent(&doc, &(0.."Alex".len())), px(0.));
-            assert_eq!(doc.blocks[0].range.start, content_start);
-        }
-    }
-
-    #[test]
     fn actual_ast_nested_unicode_styles_survive_visual_row_clipping() {
         let doc = document("**bold *ital😄* end** __under__ ~~gone~~ `code`");
         assert!(valid(&doc));
@@ -1671,7 +1574,7 @@ impl gpui::Render for TimestampTooltip {
             .max_w(px(480.))
             .bg(rgb(0x15121c))
             .text_size(px(12.))
-            .text_color(rgb(0xece9f6))
+            .text_color(rgb(TEXT))
             .child(self.0.clone())
     }
 }

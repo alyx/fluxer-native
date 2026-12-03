@@ -61,7 +61,7 @@ impl<T> Default for Viewer<T> {
             errors: BTreeMap::new(),
             stopped_generations: BTreeMap::new(),
             latest_generations: BTreeMap::new(),
-            chat_open: false,
+            chat_open: true,
             expanded: false,
             layout: StreamLayout::Tiled,
         }

@@ -17,10 +17,10 @@ use std::{
     time::Duration,
 };
 
-const TEXT: u32 = 0xece9f6;
-const MUTED: u32 = 0xa19bb3;
-const SURFACE: u32 = 0x252330;
-const LINK: u32 = 0xa999ff;
+const TEXT: u32 = 0xe7e9ea;
+const MUTED: u32 = 0xb0b9c1;
+const SURFACE: u32 = 0x242a2f;
+const LINK: u32 = 0x9cc9f3;
 const MAX_IMAGE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The GPUI default client cannot fetch URLs. This adapter intentionally accepts
@@ -306,7 +306,7 @@ fn open_card(
         .py_2()
         .rounded_md()
         .border_1()
-        .border_color(rgb(0x423b50))
+        .border_color(rgb(0x3c454d))
         .bg(rgb(SURFACE))
         .max_w(px(440.))
         .text_size(px(13.))
@@ -320,7 +320,7 @@ fn open_card(
         )
         .when_some(url, |card, _| {
             card.cursor_pointer()
-                .hover(|style| style.bg(rgb(0x302b3d)))
+                .hover(|style| style.bg(rgb(0x2b3238)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     if let Some(media) = this.media_descriptor(&context) {
@@ -351,7 +351,7 @@ impl Render for MediaTooltip {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgb(0x15121c))
+            .bg(rgb(0x1c2024))
             .text_size(px(12.))
             .text_color(rgb(TEXT))
             .child(self.0.clone())
@@ -432,7 +432,7 @@ fn concealment_pill(kind: Concealment, compact: bool) -> AnyElement {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(rgba(0x17131fd8))
+            .bg(rgba(0x1c2024d8))
             .flex()
             .items_center()
             .gap_1()
@@ -450,7 +450,7 @@ fn concealment_pill(kind: Concealment, compact: bool) -> AnyElement {
         .px_3()
         .py_2()
         .rounded_lg()
-        .bg(rgba(0x17131fe8))
+        .bg(rgba(0x1c2024e8))
         .border_1()
         .border_color(rgba(0xffffff33))
         .flex()
@@ -467,7 +467,7 @@ fn concealment_pill(kind: Concealment, compact: bool) -> AnyElement {
         .child(
             div()
                 .text_size(px(11.))
-                .text_color(rgb(0xd6d0e3))
+                .text_color(rgb(0xd4dce2))
                 .child("Click to reveal"),
         )
         .into_any_element()
@@ -1355,7 +1355,7 @@ fn render_embed(
         .get("color")
         .and_then(Value::as_u64)
         .filter(|n| *n <= 0xffffff)
-        .unwrap_or(0x8873ee) as u32;
+        .unwrap_or(0x9cc9f3) as u32;
     let mut view = div()
         .flex()
         .flex_col()

@@ -433,7 +433,18 @@ impl Fluxer {
         }
         let streaming = self.streaming();
         let step = &self.invite_ui.step;
-        let width = px(440.);
+        let width = px(
+            if matches!(
+                step,
+                InviteStep::ManageLoading(_)
+                    | InviteStep::ManageError(..)
+                    | InviteStep::ManageList(..)
+            ) {
+                800.
+            } else {
+                492.
+            },
+        );
         let mut card = div()
             .id("invite-dialog")
             .track_focus(&self.invite_ui.dialog_focus)
@@ -443,7 +454,7 @@ impl Fluxer {
             .rounded_lg()
             .bg(rgb(PANEL))
             .border_1()
-            .border_color(rgb(0x4c435e))
+            .border_color(rgb(0x3c454d))
             .shadow_lg()
             .flex()
             .flex_col()
@@ -451,9 +462,12 @@ impl Fluxer {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
+                    .h(px(44.))
                     .flex()
                     .justify_between()
                     .items_center()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
                     .child(heading(
                         if matches!(
                             step,
@@ -463,7 +477,7 @@ impl Fluxer {
                                 | InviteStep::ConfirmRevoke(..)
                                 | InviteStep::Revoking(..)
                         ) {
-                            "Invites"
+                            "Active invites"
                         } else if matches!(
                             step,
                             InviteStep::CreateLoading
@@ -502,7 +516,7 @@ impl Fluxer {
             InviteStep::ManageList(guild, invites) => {
                 let guild = *guild;
                 let invites = invites.clone();
-                card = card.child("View all invites for this community. To create an invite, use a channel’s invite button. Use the arrow keys to select an invite and Enter to revoke it.");
+                card = card.child(div().text_color(rgb(MUTED)).child("To create an invite, use a channel’s invite button. Use the arrow keys to select an invite and Enter to revoke it."));
                 if invites.is_empty() {
                     card = card.child("No active invites.");
                 }
@@ -511,8 +525,7 @@ impl Fluxer {
                     .max_h(px(360.))
                     .overflow_y_scroll()
                     .flex()
-                    .flex_col()
-                    .gap_2();
+                    .flex_col();
                 for (index, invite) in invites.iter().enumerate() {
                     let code = invite.code.clone();
                     let list = invites.clone();
@@ -534,9 +547,13 @@ impl Fluxer {
                     );
                     list_view = list_view.child(
                         div()
+                            .py_2()
                             .flex()
+                            .items_center()
                             .justify_between()
                             .gap_2()
+                            .border_b_1()
+                            .border_color(rgb(BORDER))
                             .child(if index == self.invite_ui.selected {
                                 format!("› {details}")
                             } else {
@@ -643,7 +660,7 @@ impl Fluxer {
                             !loading && !self.invite_ui.input.read(cx).content.trim().is_empty(),
                             |button| {
                                 button
-                                    .bg(rgb(ACCENT))
+                                    .bg(rgb(ACCENT_FILL))
                                     .on_click(cx.listener(|this, _, _, cx| this.invite_action(cx)))
                             },
                         ),
@@ -737,7 +754,7 @@ impl Fluxer {
                             )))
                             .child(
                                 button("accept-invite", action)
-                                    .bg(rgb(ACCENT))
+                                    .bg(rgb(ACCENT_FILL))
                                     .on_click(cx.listener(|this, _, _, cx| this.invite_action(cx))),
                             ),
                     );

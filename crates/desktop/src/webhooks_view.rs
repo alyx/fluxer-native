@@ -212,8 +212,7 @@ impl Fluxer {
             .h(px(240.))
             .overflow_y_scroll()
             .flex()
-            .flex_col()
-            .gap_1();
+            .flex_col();
         for (index, row) in self.webhooks_ui.rows.iter().enumerate() {
             let mut buttons = div().flex().gap_1();
             if self.webhooks_ui.public_endpoint.is_some() && row.has_token() {
@@ -256,10 +255,11 @@ impl Fluxer {
             );
             list = list.child(
                 div()
-                    .p_2()
-                    .rounded_md()
-                    .bg(rgb(0x303138))
+                    .py_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
                     .flex()
+                    .items_center()
                     .justify_between()
                     .child(row.name.clone())
                     .child(buttons),
@@ -268,7 +268,12 @@ impl Fluxer {
         let mut panel = div()
             .id("webhooks-dialog")
             .track_focus(&self.webhooks_ui.focus)
-            .w(px(480.))
+            .w(px(if self.webhooks_ui.form.is_some() {
+                492.
+            } else {
+                800.
+            }))
+            .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
             .bg(rgb(PANEL))
@@ -277,8 +282,13 @@ impl Fluxer {
             .gap_3()
             .child(
                 div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
+                    .h(px(44.))
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child("Channel webhooks"),
             );
         if self.webhooks_ui.pending {

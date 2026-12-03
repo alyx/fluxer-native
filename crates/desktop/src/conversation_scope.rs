@@ -13,6 +13,10 @@ pub(super) struct ConversationScope {
     pub generation: u64,
 }
 impl ConversationScope {
+    pub fn preference_key(&self, community: Snowflake) -> Option<String> {
+        serde_json::to_string(&(self.instance.as_ref()?, self.account?, community)).ok()
+    }
+
     pub fn context(&mut self, instance: &str, account: Option<Snowflake>) -> bool {
         let changed = self.instance.as_deref() != Some(instance)
             || account.is_some_and(|account| self.account != Some(account));

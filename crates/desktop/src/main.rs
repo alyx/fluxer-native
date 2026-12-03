@@ -19,6 +19,7 @@ mod concealed_image;
 mod context_actions;
 mod context_menu;
 mod controls;
+mod conversation_directory;
 mod conversation_scope;
 mod desktop_integration;
 mod desktop_links;
@@ -148,17 +149,27 @@ actions!(
     ]
 );
 
-const BG: u32 = 0x1d1b26;
-const PANEL: u32 = 0x252330;
-const RAIL: u32 = 0x16141e;
-const ACCENT: u32 = 0x8873ee;
-const TEXT: u32 = 0xece9f6;
-const MUTED: u32 = 0xa19bb3;
+const BG: u32 = 0x1c2024;
+const PANEL: u32 = 0x242a2f;
+const RAIL: u32 = 0x191d21;
+const SURFACE: u32 = 0x2b3238;
+const BORDER: u32 = 0x3c454d;
+const CONTROL_BORDER: u32 = 0x7c8994;
+const HOVER: u32 = 0x303940;
+const SELECTED: u32 = 0x334754;
+const ACCENT: u32 = 0x9cc9f3;
+const ACCENT_FILL: u32 = 0x315775;
+const ACCENT_INK: u32 = 0xe7e9ea;
+const TEXT: u32 = 0xe7e9ea;
+const MUTED: u32 = 0xb0b9c1;
+const UI_FONT: &str = "Source Sans 3";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Pane {
     Chat,
     Friends,
+    DirectMessages,
+    Communities,
     Discovery,
     Call,
     Settings,
@@ -193,16 +204,52 @@ fn button_base(id: impl Into<ElementId>) -> Stateful<Div> {
         .px_3()
         .py_2()
         .rounded_md()
-        .bg(rgb(0x353142))
+        .bg(rgb(SURFACE))
+        .border_1()
+        .border_color(rgb(BORDER))
         .cursor_pointer()
         .focusable()
         .tab_stop(true)
-        .text_size(px(13.))
-        .hover(|style| style.bg(rgb(0x484054)))
-        .focus(|style| style.bg(rgb(0x484054)))
+        .text_size(px(14.))
+        .hover(|style| style.bg(rgb(HOVER)))
+        .focus(|style| style.border_color(rgb(ACCENT)))
 }
 fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     button_base(id).child(label.into())
+}
+
+fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    button(id, label)
+        .bg(transparent_black())
+        .text_color(rgb(ACCENT))
+        .border_color(rgb(ACCENT))
+}
+
+fn auth_field(label: &'static str, input: Entity<TextInput>) -> Div {
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(div().text_size(px(14.)).child(label))
+        .child(input)
+}
+
+fn auth_link(id: &'static str, label: &'static str) -> Stateful<Div> {
+    controls::quiet_button(id, label)
+        .px_0()
+        .text_color(rgb(ACCENT))
+        .text_size(px(15.))
+}
+
+fn sidebar_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    controls::quiet_button(id, label)
+        .h(px(28.))
+        .py_0()
+        .text_size(px(15.))
+        .text_ellipsis()
+        .flex()
+        .items_center()
 }
 
 fn voice_avatar(name: &str, user: Snowflake, speaking: bool, size: f32) -> AnyElement {
@@ -242,7 +289,7 @@ fn voice_badges(participant: &VoiceParticipant, compact: bool) -> AnyElement {
             .rounded_sm()
             .text_size(px(if compact { 9. } else { 10. }))
             .text_color(rgb(color))
-            .bg(rgb(0x292633))
+            .bg(rgb(SURFACE))
             .child(label)
     };
     div()
@@ -380,7 +427,12 @@ struct Fluxer {
     session_revocation_secret: Entity<TextInput>,
     interface: native_preferences::NativePreferences,
     settings_return: Pane,
+    settings_logout: bool,
     selected_guild: Option<Snowflake>,
+    collapsed_community: Option<Snowflake>,
+    collapsed_categories: BTreeSet<Snowflake>,
+    navigation_open: bool,
+    navigation_previous: Option<FocusHandle>,
     community_ui: community_view::CommunityUi,
     roles_ui: roles_view::RolesUi,
     audit_ui: audit_view::AuditUi,
@@ -419,6 +471,7 @@ struct Fluxer {
     profile_edit: settings_view::ProfileEdit,
     role_mention: Entity<role_mention::RoleMention>,
     friends_ui: friends_view::FriendsUi,
+    conversation_directory_ui: conversation_directory::ConversationDirectoryUi,
     discovery_ui: discovery_view::DiscoveryUi,
     status_ui: status_view::StatusUi,
     members_open: bool,
@@ -576,7 +629,12 @@ impl Fluxer {
             }),
             interface: native_preferences::NativePreferences::new(demo),
             settings_return: Pane::Chat,
+            settings_logout: false,
             selected_guild: None,
+            collapsed_community: None,
+            collapsed_categories: BTreeSet::new(),
+            navigation_open: false,
+            navigation_previous: None,
             community_ui: community_view::CommunityUi::new(cx),
             roles_ui: roles_view::RolesUi::new(cx),
             audit_ui: audit_view::AuditUi::new(cx),
@@ -602,6 +660,7 @@ impl Fluxer {
             profile_edit: settings_view::ProfileEdit::new(cx),
             role_mention: cx.new(role_mention::RoleMention::new),
             friends_ui: friends_view::FriendsUi::new(cx),
+            conversation_directory_ui: conversation_directory::ConversationDirectoryUi::new(cx),
             discovery_ui: discovery_view::DiscoveryUi::new(cx),
             status_ui: status_view::StatusUi::new(window, cx),
             members_open: false,
@@ -655,7 +714,7 @@ impl Fluxer {
             forward_index: 0,
             forward_scroll: ScrollHandle::new(),
             instance,
-            identifier: cx.new(|cx| TextInput::new("Email or login", cx)),
+            identifier: cx.new(|cx| TextInput::new("Email or username", cx)),
             password,
             search: cx.new(|cx| TextInput::new("Search messages…", cx)),
             search_ui: SearchUi::new(window, cx),
@@ -2278,7 +2337,11 @@ impl Fluxer {
             return;
         }
         if self.state.current_user.is_none() {
-            self.login(cx);
+            if self.recovery_open && !self.recovery_sent {
+                self.request_password_reset(cx);
+            } else if !self.recovery_open {
+                self.login(cx);
+            }
             return;
         }
         if self.composer.focus_handle(cx).is_focused(window) {
@@ -2378,7 +2441,21 @@ impl Fluxer {
         }
     }
 
+    fn request_password_reset(&mut self, cx: &mut Context<Self>) {
+        self.error = None;
+        self.command(
+            Command::ForgotPassword {
+                instance: self.instance.read(cx).content.to_string(),
+                email: self.identifier.read(cx).content.to_string(),
+            },
+            cx,
+        );
+    }
+
     fn select(&mut self, id: Snowflake, cx: &mut Context<Self>) {
+        self.close_browser_for_navigation(cx);
+        self.navigation_open = false;
+        self.navigation_previous = None;
         self.quick_switcher.visit(id);
         self.reset_context_menu(cx);
         self.reset_ack_context(id);
@@ -2429,25 +2506,10 @@ impl Fluxer {
     }
 
     fn restoring_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .size_full()
-            .gap_4()
-            .child(
-                div()
-                    .text_color(rgb(ACCENT))
-                    .text_size(px(36.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("fluxer"),
-            )
-            .child(heading("Signing you in…"))
-            .child(muted("Restoring your saved session"))
-            .child(muted(self.status.clone()))
-            .child(
-                button("cancel-restore", "Back to sign in").on_click(cx.listener(
+        self.auth_view(
+            "Restoring your session",
+            div().flex().flex_col().items_start().gap_3().child(
+                controls::quiet_button("cancel-restore", "Back to sign in").on_click(cx.listener(
                     |this, _, _, cx| {
                         this.session_restoring = false;
                         this.session_restore_failed = true;
@@ -2455,270 +2517,257 @@ impl Fluxer {
                         this.command(Command::CancelLogin, cx);
                     },
                 )),
+            ),
+        )
+    }
+
+    fn auth_view(&self, title: &'static str, content: Div) -> AnyElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .h(px(50.))
+                    .flex_shrink_0()
+                    .px(px(24.))
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .child("Fluxer"),
+            )
+            .child(
+                div()
+                    .id("access-content")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(20.))
+                    .pt(px(44.))
+                    .pb_6()
+                    .child(
+                        div()
+                            .mx_auto()
+                            .w_full()
+                            .max_w(px(382.))
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_size(px(28.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(title),
+                            )
+                            .child(content)
+                            .when(!self.status.is_empty(), |view| {
+                                view.child(muted(self.status.clone()).text_size(px(14.)))
+                            }),
+                    ),
             )
             .into_any_element()
     }
 
     fn login_view(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let form = || div().flex().flex_col().items_start().gap_3();
+        let back = || {
+            auth_link("back-to-sign-in", "Back to sign in").on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.mfa_ticket = None;
+                    this.recovery_open = false;
+                    this.recovery_sent = false;
+                    this.recovery_browser_url = None;
+                    this.error = None;
+                    this.mfa
+                        .update(cx, |input, cx| input.set(String::new(), cx));
+                    this.command(Command::CancelLogin, cx);
+                    cx.notify();
+                },
+            ))
+        };
         if self.recovery_open {
-            let browser_url = self.recovery_browser_url.clone();
-            return div().flex().flex_col().items_center().justify_center().size_full().gap_4()
-                .child(heading(if self.recovery_sent { "Check your email" } else { "Forgot your password?" }))
+            let body = form()
                 .child(muted(if self.recovery_sent {
-                    "If an account uses that address, we've sent it password reset instructions. Check your inbox for the reset link."
+                    "If an account uses that address, check your inbox for a password reset link."
                 } else {
-                    "Enter your email address and we'll send you a link to reset your password."
-                }))
-                .when(!self.recovery_sent, |view| view.child(div().w(px(380.)).child(self.identifier.clone()))
-                    .child(button("send-reset", "Send reset link").on_click(cx.listener(|this, _, _, cx| {
-                        this.error = None;
-                        this.command(Command::ForgotPassword { instance: this.instance.read(cx).content.to_string(), email: this.identifier.read(cx).content.to_string() }, cx);
-                    }))))
-                .when_some(browser_url, |view, url| view.child(muted("Complete the verification in your browser to request the reset link."))
-                    .child(button("open-recovery", "Open browser").on_click(move |_, _, cx| cx.open_url(&url))))
-                .child(button("back-from-recovery", "Back to sign in").on_click(cx.listener(|this, _, _, cx| {
-                    this.recovery_open = false; this.recovery_sent = false; this.recovery_browser_url = None; this.error = None; cx.notify();
-                })))
-                .child(muted(self.status.clone())).into_any_element();
+                    "Enter your email address and we'll send you a password reset link."
+                }).text_size(px(16.)))
+                .when(!self.recovery_sent, |view| {
+                    view.child(auth_field("Email address", self.identifier.clone()))
+                        .child(primary_button("send-reset", "Send reset link").on_click(
+                            cx.listener(|this, _, _, cx| this.request_password_reset(cx)),
+                        ))
+                })
+                .when_some(self.recovery_browser_url.clone(), |view, url| {
+                    view.child(auth_link("open-recovery", "Complete verification in browser")
+                        .on_click(move |_, _, cx| cx.open_url(&url)))
+                })
+                .child(back());
+            return self.auth_view(
+                if self.recovery_sent {
+                    "Check your email"
+                } else {
+                    "Reset your password"
+                },
+                body,
+            );
         }
         if let Some(handoff) = &self.browser_login {
             let code = handoff.code.clone();
             let url = handoff.browser_url.clone();
-            return div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .size_full()
-                .gap_4()
-                .child(heading("Sign in with your browser"))
-                .child(muted(
-                    "Open your browser, sign in, then enter this code to link your account.",
-                ))
-                .child(heading(handoff.code.clone()))
+            let body = form()
+                .child(
+                    muted("Open your browser, sign in, then enter this code to link your account.")
+                        .text_size(px(16.)),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .px_3()
+                        .py_2()
+                        .rounded_md()
+                        .bg(rgb(PANEL))
+                        .border_1()
+                        .border_color(rgb(BORDER))
+                        .child(
+                            div()
+                                .font_family("Fluxer Mono")
+                                .text_size(px(18.))
+                                .child(handoff.code.clone()),
+                        )
+                        .child(
+                            button("copy-handoff", "Copy code").on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(code.clone()));
+                            }),
+                        ),
+                )
                 .child(muted(format!("Expires {}", handoff.expires_at)))
                 .child(
-                    button("copy-handoff", "Copy code").on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(code.clone()))
-                    }),
-                )
-                .child(
-                    button("open-browser", "Open browser")
-                        .bg(rgb(0x6f56d7))
+                    primary_button("open-browser", "Open browser")
                         .on_click(move |_, _, cx| cx.open_url(&url)),
                 )
-                .when(handoff.polling_failed, |v| {
-                    v.child(button("retry-browser", "Retry").on_click(
+                .when(handoff.polling_failed, |view| {
+                    view.child(button("retry-browser", "Retry").on_click(
                         cx.listener(|this, _, _, cx| this.command(Command::RetryBrowserLogin, cx)),
                     ))
                 })
-                .child(
-                    button("cancel-browser", "Back to sign in").on_click(
-                        cx.listener(|this, _, _, cx| this.command(Command::CancelLogin, cx)),
-                    ),
-                )
-                .child(muted(self.status.clone()))
-                .into_any_element();
+                .child(back());
+            return self.auth_view("Sign in with your browser", body);
         }
         if let Some(challenge) = &self.ip_authorization {
             let remaining = challenge.remaining();
-            return div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .size_full()
-                .gap_4()
-                .child(heading(if challenge.polling_failed {
-                    "Connection lost"
-                } else {
-                    "Check your email"
-                }))
-                .child(muted(if self.streaming().hide_names {
-                    "Check your inbox for the authorization link.".to_owned()
-                } else {
-                    format!(
-                        "Check your inbox at {} for the authorization link.",
-                        challenge.email
-                    )
-                }))
+            let body = form()
+                .child(
+                    muted(if self.streaming().hide_names {
+                        "Check your inbox for the authorization link.".to_owned()
+                    } else {
+                        format!(
+                            "Check your inbox at {} for the authorization link.",
+                            challenge.email
+                        )
+                    })
+                    .text_size(px(16.)),
+                )
                 .child(muted(
-                    "Sign-in will continue here after you authorize the email link.",
+                    "Sign-in continues here after you authorize the device.",
                 ))
-                .when(challenge.polling_failed, |v| {
-                    v.child(
-                        button("retry-ip", "Retry").on_click(cx.listener(|this, _, _, cx| {
-                            this.command(Command::RetryIpAuthorization, cx)
-                        })),
-                    )
+                .when(challenge.polling_failed, |view| {
+                    view.child(primary_button("retry-ip", "Retry").on_click(cx.listener(
+                        |this, _, _, cx| this.command(Command::RetryIpAuthorization, cx),
+                    )))
                 })
-                .when(!challenge.resend_used && remaining == 0, |v| {
-                    v.child(button("resend-ip", "Resend email").on_click(cx.listener(
+                .when(!challenge.resend_used && remaining == 0, |view| {
+                    view.child(button("resend-ip", "Resend email").on_click(cx.listener(
                         |this, _, _, cx| this.command(Command::ResendIpAuthorization, cx),
                     )))
                 })
-                .when(!challenge.resend_used && remaining > 0, |v| {
-                    v.child(muted(format!("Resend available in {remaining}s")))
+                .when(!challenge.resend_used && remaining > 0, |view| {
+                    view.child(muted(format!("Resend available in {remaining}s")))
                 })
-                .when(challenge.resend_used, |v| {
-                    v.child(muted("Authorization email resent"))
+                .when(challenge.resend_used, |view| {
+                    view.child(muted("Authorization email resent"))
                 })
-                .child(button("cancel-ip", "Back to sign in").on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.mfa_ticket = None;
-                        this.command(Command::CancelLogin, cx);
-                    },
-                )))
-                .child(muted(self.status.clone()))
-                .into_any_element();
+                .child(back());
+            return self.auth_view(
+                if challenge.polling_failed {
+                    "Connection lost"
+                } else {
+                    "Authorize this device"
+                },
+                body,
+            );
         }
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .size_full()
-            .gap_4()
-            .child(
-                div()
-                    .text_color(rgb(ACCENT))
-                    .text_size(px(36.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("fluxer"),
-            )
-            .child(heading("Welcome back"))
-            .child(muted("Sign in to your Fluxer account"))
-            .child(
-                div()
-                    .w(px(380.))
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .when(self.session_restore_failed, |view| {
-                        view.child(
-                            button("retry-session-restore", "Retry saved sign-in")
-                                .on_click(cx.listener(|this, _, _, cx| this.restore_session(cx))),
-                        )
-                    })
-                    .child(self.instance.clone())
-                    .child(self.identifier.clone())
-                    .child(self.password.clone())
-                    .when(self.mfa_ticket.is_some(), |v| v.child(self.mfa.clone()))
+        if self.mfa_ticket.is_some() {
+            return self.auth_view(
+                "Verify your sign-in",
+                form()
                     .child(
-                        button("login", "Sign in")
-                            .bg(rgb(0x6f56d7))
+                        muted("Enter a code from your authenticator or a backup code.")
+                            .text_size(px(16.)),
+                    )
+                    .child(auth_field("Verification code", self.mfa.clone()))
+                    .child(
+                        primary_button("login", "Verify")
                             .on_click(cx.listener(|this, _, _, cx| this.login(cx))),
                     )
-                    .child(button("forgot-password", "Forgot your password?").on_click(
-                        cx.listener(|this, _, _, cx| {
+                    .child(back()),
+            );
+        }
+
+        self.auth_view(
+            "Sign in",
+            form()
+                .when(self.session_restore_failed, |view| {
+                    view.child(
+                        auth_link("retry-session-restore", "Retry saved sign-in")
+                            .on_click(cx.listener(|this, _, _, cx| this.restore_session(cx))),
+                    )
+                })
+                .child(auth_field("Instance", self.instance.clone()))
+                .child(auth_field("Email or username", self.identifier.clone()))
+                .child(auth_field("Password", self.password.clone()))
+                .child(
+                    primary_button("login", "Sign in")
+                        .min_w(px(108.))
+                        .on_click(cx.listener(|this, _, _, cx| this.login(cx))),
+                )
+                .child(
+                    auth_link("browser-login", "Sign in with browser").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.error = None;
+                            this.selected_guild = None;
+                            this.session_context_loaded = false;
+                            this.session_restore_failed = false;
+                            this.command(
+                                Command::BrowserLogin {
+                                    instance: this.instance.read(cx).content.to_string(),
+                                    identifier: this.identifier.read(cx).content.to_string(),
+                                },
+                                cx,
+                            );
+                        },
+                    )),
+                )
+                .child(
+                    auth_link("forgot-password", "Forgot your password?").on_click(cx.listener(
+                        |this, _, _, cx| {
                             this.recovery_open = true;
                             this.error = None;
                             cx.notify();
-                        }),
-                    ))
-                    .child(
-                        button("browser-login", "Sign in with browser").on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.error = None;
-                                this.selected_guild = None;
-                                this.session_context_loaded = false;
-                                this.session_restore_failed = false;
-                                this.command(
-                                    Command::BrowserLogin {
-                                        instance: this.instance.read(cx).content.to_string(),
-                                        identifier: this.identifier.read(cx).content.to_string(),
-                                    },
-                                    cx,
-                                );
-                            },
-                        )),
-                    )
-                    .child(
-                        button("demo", "Explore offline demo").on_click(
-                            cx.listener(|this, _, _, cx| this.command(Command::Demo, cx)),
-                        ),
-                    ),
-            )
-            .child(muted(self.status.clone()))
-            .into_any_element()
-    }
-
-    fn rail(&self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .w(px(72.))
-            .h_full()
-            .bg(rgb(self.interface.base_theme().rail()))
-            .flex()
-            .flex_col()
-            .items_center()
-            .py_3()
-            .gap_3()
-            .child(
-                controls::icon_button("home", controls::Icon::Home, "Direct messages")
-                    .size(px(44.))
-                    .bg(rgb(ACCENT))
-                    .text_size(px(24.))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.selected_guild = None;
-                        this.pane = Pane::Friends;
-                        cx.notify();
-                    })),
-            )
-            .when(!self.demo, |rail| rail.child(self.invite_button(cx)))
-            .children(self.state.guilds.values().map(|guild| {
-                let id = guild.id;
-                button_base(("guild", id.0))
-                    .size(px(44.))
-                    .p_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .focusable()
-                    .rounded_full()
-                    .border_1()
-                    .border_color(if self.selected_guild == Some(id) {
-                        rgb(ACCENT).into()
-                    } else {
-                        transparent_black()
-                    })
-                    .focus(|style| style.border_color(rgb(TEXT)))
-                    .bg(transparent_black())
-                    .overflow_hidden()
-                    .tooltip(controls::tooltip(guild.name.clone()))
-                    .child(avatar_images::community_icon(
-                        guild,
-                        self.media_endpoint.as_deref(),
-                        42.,
-                    ))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selected_guild = Some(id);
-                        this.command(Command::SelectGuild { guild_id: id }, cx);
-                    }))
-                    .map(|view| {
-                        context_actions::trigger(view, context_actions::Target::Community(id), cx)
-                    })
-            }))
-            .child(
-                controls::quiet_button("create-community", "+")
-                    .size(px(44.))
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.community_ui.pending {
-                            return;
-                        }
-                        this.community_ui.window = Some(window.window_handle());
-                        this.community_ui.previous_focus = window.focused(cx);
-                        this.community_ui.open_create(cx);
-                        this.community_ui
-                            .name
-                            .read(cx)
-                            .focus_handle(cx)
-                            .focus(window);
-                        cx.notify();
-                    })),
-            )
-            .child(div().flex_1())
-            .into_any_element()
+                        },
+                    )),
+                )
+                .child(
+                    auth_link("demo", "Explore offline demo")
+                        .on_click(cx.listener(|this, _, _, cx| this.command(Command::Demo, cx))),
+                ),
+        )
     }
 
     fn logout(&mut self, cx: &mut Context<Self>) {
@@ -2750,43 +2799,68 @@ impl Fluxer {
         self.clear_viewer(cx);
     }
 
-    fn channels(&self, cx: &mut Context<Self>) -> AnyElement {
-        let name = self
-            .selected_guild
-            .and_then(|id| self.state.guilds.get(&id))
-            .map(|g| g.name.clone())
-            .unwrap_or("Direct messages".into());
-        let mut channels = self
+    fn channels(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let channels = channel_sidebar::guild_channel_rows(
+            self.state
+                .channels
+                .values()
+                .filter(|channel| {
+                    self.selected_guild.is_some()
+                        && self.selected_guild != self.collapsed_community
+                        && channel.guild_id == self.selected_guild
+                        && !channel.kind.is_thread()
+                        && channel
+                            .parent_id
+                            .is_none_or(|parent| !self.collapsed_categories.contains(&parent))
+                })
+                .collect(),
+        );
+        let threads_by_parent = self.threads_by_parent();
+        let mut direct_messages = self
             .state
             .channels
             .values()
-            .filter(|c| c.guild_id == self.selected_guild && !c.kind.is_thread())
+            .filter(|channel| channel.guild_id.is_none() && !channel.kind.is_thread())
             .collect::<Vec<_>>();
-        if self.selected_guild.is_some() {
-            channels = channel_sidebar::guild_channel_rows(channels);
-        } else {
-            channels.sort_by_key(|c| (c.position, c.id));
-        }
-        let threads_by_parent = self.threads_by_parent();
+        direct_messages.sort_by_key(|channel| {
+            (
+                std::cmp::Reverse(self.state.selected_channel == Some(channel.id)),
+                std::cmp::Reverse(
+                    self.state.is_unread(channel.id) && !self.channel_notifications_muted(channel),
+                ),
+                std::cmp::Reverse(channel.last_message_id.unwrap_or(channel.id)),
+            )
+        });
+        direct_messages.truncate(4);
         div()
-            .w(px(230.))
+            .w(if window.viewport_size().width < px(550.) { window.viewport_size().width } else { px(214.) })
+            .flex_shrink_0()
             .h_full()
             .bg(rgb(self.interface.base_theme().panel()))
+            .border_r_1()
+            .border_color(rgb(BORDER))
             .flex()
             .flex_col()
             .child(
                 div()
-                    .h(px(60.))
-                    .px_4()
+                    .h(px(44.))
+                    .px_3()
+                    .flex_shrink_0()
                     .flex()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(RAIL))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(emoji_sprites::unicode_text(&name, 18., false, cx)),
-                    ),
+                    .border_color(rgb(BORDER))
+                    .when(window.viewport_size().width < px(550.), |view| view.child(
+                        controls::icon_button("close-navigation", controls::Icon::Back, "Close conversations")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.navigation_open = false;
+                                if let Some(previous) = this.navigation_previous.take() { previous.focus(window); }
+                                cx.notify();
+                            }))
+                    ))
+                    .child(div().flex_1().text_size(px(23.)).font_weight(FontWeight::BOLD).child("Fluxer"))
+                    .child(controls::icon_button("sidebar-search", controls::Icon::Search, "Search conversations")
+                        .on_click(cx.listener(|this, _, window, cx| this.open_quick_switcher(window, cx))))
             )
             .when(
                 self.channel_form
@@ -2991,24 +3065,6 @@ impl Fluxer {
                     )
                 },
             )
-            .when(self.selected_guild.is_none(), |view| {
-                view.child(
-                    controls::quiet_button("friends-navigation", "Friends")
-                        .mx_2()
-                        .my_2()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.pane = Pane::Friends;
-                            cx.notify();
-                        })),
-                )
-            })
-            .when(self.selected_guild.is_none() && !self.demo && self.discovery_ui.available, |view| {
-                view.child(controls::quiet_button("discovery-navigation", "Explore")
-                    .mx_2().my_2().on_click(cx.listener(|this, _, _, cx| {
-                        this.pane = Pane::Discovery;
-                        this.search_discovery(0, cx);
-                    })))
-            })
             .child(
                 div()
                     .id("channels")
@@ -3018,28 +3074,81 @@ impl Fluxer {
                     .p_2()
                     .flex()
                     .flex_col()
-                    .gap_1()
+                    .gap_0()
+                    .child(sidebar_button("sidebar-inbox", "Inbox")
+                        .on_click(cx.listener(|this, _, window, cx| this.toggle_inbox(window, cx))))
+                    .child(sidebar_button("friends-navigation", "Friends")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.selected_guild = None;
+                            this.pane = Pane::Friends;
+                            this.navigation_open = false;
+                            cx.notify();
+                        })))
+                    .child(sidebar_button("direct-messages-navigation", "Direct messages")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.selected_guild = None;
+                            this.pane = Pane::DirectMessages;
+                            this.navigation_open = false;
+                            cx.notify();
+                        })))
+                    .children(direct_messages.into_iter().map(|channel| {
+                        let id = channel.id;
+                        let muted = self.channel_notifications_muted(channel);
+                        button_base(("sidebar-dm", id.0))
+                            .ml_4().h(px(28.)).px_2().py_0().text_size(px(15.)).flex().items_center().gap_2()
+                            .border_1().border_color(transparent_black())
+                            .focus(|style| style.border_color(rgb(TEXT)))
+                            .bg(rgb(if self.state.selected_channel == Some(id) && self.selected_guild.is_none() { SELECTED } else { PANEL }))
+                            .when(self.state.is_unread(id) && !muted, |view| view.text_color(rgb(TEXT)).font_weight(FontWeight::SEMIBOLD))
+                            .child(div().flex_1().min_w_0().text_ellipsis().child(self.display_channel_name(channel)))
+                            .when(muted, |view| view.child(controls::icon(controls::Icon::NotificationsOff, 14.).text_color(rgb(MUTED))))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.selected_guild = None;
+                                this.select(id, cx);
+                                this.focus.focus(window);
+                            }))
+                            .map(|view| context_actions::trigger(view, context_actions::Target::Channel(id), cx))
+                    }))
+                    .child(div().px_2().pt_3().pb_1().text_size(px(11.)).text_color(rgb(MUTED)).child("COMMUNITIES"))
+                    .children(self.state.guilds.values().filter(|guild| self.selected_guild == Some(guild.id)).map(|guild| {
+                        let id = guild.id;
+                        let expanded = self.collapsed_community != Some(id);
+                        div().flex().items_center().child(
+                            sidebar_button(("sidebar-guild", id.0), format!("{}  {}", if expanded { "▾" } else { "▸" }, guild.name))
+                                .flex_1().min_w_0().font_weight(FontWeight::SEMIBOLD)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.collapsed_community = expanded.then_some(id);
+                                    cx.notify();
+                                }))
+                                .map(|view| context_actions::trigger(view, context_actions::Target::Community(id), cx))
+                        ).child(
+                            controls::icon_button(("community-appearance", id.0), controls::Icon::Settings, "Community appearance")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.open_settings(settings_view::Section::Appearance, window, cx);
+                                }))
+                        )
+                    }))
                     .children(channels.into_iter().map(|channel| {
                         let id = channel.id;
                         let voice = channel.kind.is_voice();
                         if channel.kind == ChannelType::Category {
-                            return div()
-                                .id(("category", id.0))
-                                .px_3()
-                                .pt_4()
-                                .pb_1()
-                                .text_color(rgb(MUTED))
-                                .text_size(px(11.))
-                                .border_1()
-                                .border_color(transparent_black())
-                                .rounded_md()
-                                .focus(|style| style.border_color(rgb(TEXT)))
-                                .child(emoji_sprites::unicode_text(
-                                    &channel.name.to_uppercase(),
-                                    11.,
-                                    false,
-                                    cx,
-                                ))
+                            let expanded = !self.collapsed_categories.contains(&id);
+                            return sidebar_button(
+                                ("category", id.0),
+                                format!("{}  {}", if expanded { "▾" } else { "▸" }, channel.name.to_uppercase()),
+                            )
+                                .mt_2()
+                                .ml_2()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if expanded {
+                                        this.collapsed_categories.insert(id);
+                                    } else {
+                                        this.collapsed_categories.remove(&id);
+                                    }
+                                    cx.notify();
+                                }))
                                 .map(|view| {
                                     context_actions::trigger(
                                         view,
@@ -3067,14 +3176,15 @@ impl Fluxer {
                             .gap_1()
                             .child(
                                 button_base(("channel", id.0))
+                                    .ml_2().h(px(28.)).px_2().py_0().text_size(px(15.))
                                     .flex()
                                     .items_center()
                                     .gap_2()
                                     .border_1()
                                     .border_color(transparent_black())
-                                    .focus(|style| style.bg(rgb(0x484054)).border_color(rgb(TEXT)))
+                                    .focus(|style| style.bg(rgb(HOVER)).border_color(rgb(TEXT)))
                                     .bg(rgb(if self.state.selected_channel == Some(id) {
-                                        0x3b344f
+                                        SELECTED
                                     } else {
                                         PANEL
                                     }))
@@ -3102,13 +3212,13 @@ impl Fluxer {
                                                 .px_1()
                                                 .rounded_md()
                                                 .text_size(px(11.))
-                                                .bg(rgb(0x34303f))
+                                                .bg(rgb(SURFACE))
                                                 .text_color(rgb(MUTED))
                                                 .child(count.to_string()),
                                         )
                                     })
                                     .on_click(
-                                        cx.listener(move |this, _, _, cx| this.select(id, cx)),
+                                        cx.listener(move |this, _, window, cx| { this.select(id, cx); this.focus.focus(window); }),
                                     )
                                     .map(|view| {
                                         context_actions::trigger(
@@ -3240,7 +3350,43 @@ impl Fluxer {
                                 ))
                             })
                             .into_any_element()
-                    })),
+                    }))
+                    .children(self.state.guilds.values().filter(|guild| {
+                        self.selected_guild != Some(guild.id) && !self.interface.dedicated_navigation()
+                    }).take(4).map(|guild| {
+                        let id = guild.id;
+                        sidebar_button(("sidebar-guild", id.0), format!("▸  {}", guild.name))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.selected_guild = Some(id);
+                                this.collapsed_community = None;
+                                this.command(Command::SelectGuild { guild_id: id }, cx);
+                            }))
+                            .map(|view| context_actions::trigger(view, context_actions::Target::Community(id), cx))
+                    }))
+                    .child(sidebar_button("all-joined-communities", "All communities…")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.pane = Pane::Communities;
+                            this.navigation_open = false;
+                            cx.notify();
+                        })))
+                    .when(!self.demo && self.discovery_ui.available, |view| view.child(
+                        sidebar_button("discovery-navigation", "Explore communities")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.pane = Pane::Discovery;
+                                this.navigation_open = false;
+                                this.search_discovery(0, cx);
+                            }))
+                    ))
+                    .when(!self.demo, |view| view.child(self.invite_button(cx)))
+                    .child(sidebar_button("create-community", "+ Create community")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if this.community_ui.pending { return; }
+                            this.community_ui.window = Some(window.window_handle());
+                            this.community_ui.previous_focus = window.focused(cx);
+                            this.community_ui.open_create(cx);
+                            this.community_ui.name.read(cx).focus_handle(cx).focus(window);
+                            cx.notify();
+                        })))
             )
             .child(self.voice_bar(cx))
             .into_any_element()
@@ -3427,7 +3573,7 @@ impl Fluxer {
                                     ("forward-destination", destination.0),
                                     format!("{community}{}", self.display_channel_name(channel)),
                                 )
-                                .when(index == self.forward_index, |view| view.bg(rgb(0x56438b)))
+                                .when(index == self.forward_index, |view| view.bg(rgb(SELECTED)))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         this.pick_forward(destination, cx);
@@ -3525,7 +3671,18 @@ impl Render for Fluxer {
         } else {
             let body = match self.pane {
                 Pane::Chat => {
-                    let chat = self.chat(window, cx);
+                    let search_replaces_chat =
+                        self.search_ui.open.is_some() && window.viewport_size().width < px(900.);
+                    let parent_preview = if window.viewport_size().width >= px(1000.)
+                        && self.search_ui.open.is_none()
+                        && !self.members_open
+                    {
+                        self.thread_parent_preview(window, cx)
+                    } else {
+                        None
+                    };
+                    let split_thread = parent_preview.is_some();
+                    let chat = (!search_replaces_chat).then(|| self.chat(window, cx));
                     div()
                         .flex_1()
                         .min_w_0()
@@ -3533,13 +3690,28 @@ impl Render for Fluxer {
                         .min_h_0()
                         .relative()
                         .flex()
-                        .child(chat)
+                        .when_some(parent_preview, |view, preview| {
+                            view.child(div().flex_1().min_w_0().h_full().child(preview))
+                        })
+                        .when_some(chat, |view, chat| {
+                            if split_thread {
+                                view.child(div().w(px(348.)).flex_shrink_0().h_full().child(chat))
+                            } else {
+                                view.child(chat)
+                            }
+                        })
                         .when(
-                            self.members_open && window.viewport_size().width > px(760.),
+                            !search_replaces_chat
+                                && !split_thread
+                                && self.members_open
+                                && window.viewport_size().width > px(760.),
                             |view| view.child(self.member_panel(cx)),
                         )
                         .when(
-                            self.members_open && window.viewport_size().width <= px(760.),
+                            !search_replaces_chat
+                                && !split_thread
+                                && self.members_open
+                                && window.viewport_size().width <= px(760.),
                             |view| {
                                 view.child(
                                     div()
@@ -3558,29 +3730,63 @@ impl Render for Fluxer {
                         .into_any_element()
                 }
                 Pane::Friends => self.friends_view(window, cx),
+                Pane::DirectMessages => self.direct_messages_directory(cx),
+                Pane::Communities => self.communities_directory(cx),
                 Pane::Discovery => self.discovery_view(cx),
                 Pane::Call => self.call_view(window, cx),
-                Pane::Settings => self.settings_shell(cx),
+                Pane::Settings => self.settings_shell(window, cx),
                 Pane::Screens => self.screens(cx),
             };
+            let narrow = window.viewport_size().width < px(550.);
+            let show_sidebar = self.pane != Pane::Settings
+                && !(self.pane == Pane::Call && (self.viewer.expanded || window.is_fullscreen()))
+                && if narrow { self.navigation_open } else { true };
+            let chat_needs_navigation = self.pane == Pane::Chat
+                && self
+                    .state
+                    .selected_channel
+                    .and_then(|id| self.state.channels.get(&id))
+                    .is_none_or(|channel| {
+                        self.state.mature_content_gate(channel)
+                            != fluxer_core::MatureContentGate::None
+                            || matches!(channel.kind, ChannelType::Forum | ChannelType::Media)
+                    });
             div()
                 .flex()
                 .flex_1()
                 .min_h_0()
-                .when(
-                    self.pane != Pane::Settings
-                        && !(self.pane == Pane::Call
-                            && (self.viewer.expanded || window.is_fullscreen())),
-                    |view| {
-                        view.child(self.rail(cx)).when(
-                            !(self.pane == Pane::Chat
-                                && self.search_ui.open.is_some()
-                                && window.viewport_size().width < px(1100.)),
-                            |view| view.child(self.channels(cx)),
-                        )
-                    },
-                )
-                .child(body)
+                .when(show_sidebar, |view| view.child(self.channels(window, cx)))
+                .when(!narrow || !show_sidebar, |view| {
+                    view.child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .flex()
+                            .flex_col()
+                            .when(
+                                narrow
+                                    && self.pane != Pane::Settings
+                                    && (self.pane != Pane::Chat || chat_needs_navigation),
+                                |view| {
+                                    view.child(
+                                        controls::quiet_button(
+                                            "open-navigation-secondary",
+                                            "‹ Conversations",
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
+                                                this.navigation_previous = window.focused(cx);
+                                                this.navigation_open = true;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
+                                },
+                            )
+                            .child(body),
+                    )
+                })
                 .into_any_element()
         };
         let incoming_calls: Vec<_> = self
@@ -3598,7 +3804,7 @@ impl Render for Fluxer {
                 })
             })
             .collect();
-        let rendered = div().size_full().flex().flex_col().bg(rgb(self.interface.base_theme().background())).text_color(rgb(TEXT)).font_family("Fluxer Sans").text_size(px(14.))
+        let rendered = div().size_full().flex().flex_col().bg(rgb(self.interface.base_theme().background())).text_color(rgb(TEXT)).font_family(UI_FONT).text_size(px(15.))
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.roles_ui.guild.is_some() {
@@ -3842,7 +4048,7 @@ fn main() {
                         title: Some(window_title.clone().into()),
                         ..Default::default()
                     }),
-                    window_min_size: Some(size(px(880.), px(600.))),
+                    window_min_size: Some(size(px(390.), px(600.))),
                     app_id: Some("app.fluxer.Native".into()),
                     ..Default::default()
                 },

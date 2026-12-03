@@ -114,9 +114,9 @@ impl Render for RoleMention {
                         .overflow_y_scroll()
                         .rounded_lg()
                         .border_1()
-                        .border_color(rgb(0x4c4458))
-                        .bg(rgb(0x232428))
-                        .text_color(rgb(0xf2f3f5))
+                        .border_color(rgb(BORDER))
+                        .bg(rgb(PANEL))
+                        .text_color(rgb(TEXT))
                         .shadow_lg()
                         .p_3()
                         .on_mouse_down_out(
@@ -156,7 +156,7 @@ impl Render for RoleMention {
                                 div()
                                     .pt_2()
                                     .text_size(px(12.))
-                                    .text_color(rgb(0xb5bac1))
+                                    .text_color(rgb(MUTED))
                                     .child("Anyone can mention this role"),
                             )
                         })
@@ -164,7 +164,7 @@ impl Render for RoleMention {
                             div()
                                 .pt_2()
                                 .text_size(px(12.))
-                                .text_color(rgb(0xb5bac1))
+                                .text_color(rgb(MUTED))
                                 .child(if self.known == 0 {
                                     "Member count unavailable".to_owned()
                                 } else {

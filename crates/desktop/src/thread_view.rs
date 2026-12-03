@@ -48,9 +48,9 @@ impl Fluxer {
                     .ml_4()
                     .border_1()
                     .border_color(transparent_black())
-                    .focus(|style| style.bg(rgb(0x484054)).border_color(rgb(TEXT)))
+                    .focus(|style| style.bg(rgb(0x3c454d)).border_color(rgb(TEXT)))
                     .bg(rgb(if self.state.selected_channel == Some(id) {
-                        0x3b344f
+                        0x334754
                     } else {
                         PANEL
                     }))
@@ -64,7 +64,10 @@ impl Fluxer {
                             .text_ellipsis()
                             .child(emoji_sprites::unicode_text(&label, 13., false, cx)),
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| this.select(id, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.select(id, cx);
+                        this.focus.focus(window);
+                    }))
                     .into_any_element()
             })
             .collect()

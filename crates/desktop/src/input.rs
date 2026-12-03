@@ -2,6 +2,7 @@
 use crate::context_menu::{ContextMenu, ContextMenuEvent, ContextMenuItem};
 use crate::message_markup::{MessageDocument, MessageTarget};
 use crate::timeline::{TextPosition, TextSelection, TranscriptRange};
+use crate::{ACCENT, BG, BORDER, CONTROL_BORDER, MUTED, SELECTED, SURFACE, TEXT};
 use std::ops::Range;
 use std::{
     cell::RefCell,
@@ -1863,7 +1864,6 @@ fn inline_targets(document: &MessageDocument, revealed: &BTreeSet<u32>) -> Vec<R
                             | MessageTarget::Channel(_)
                             | MessageTarget::User(_)
                             | MessageTarget::Role(_)
-                            | MessageTarget::Author { .. }
                     )
                 })
                 .map(Key::Target)
@@ -2315,7 +2315,7 @@ impl Element for TextElement {
             len: display.len(),
             font: style.font(),
             color: if empty {
-                rgb(0x8c8a9c).into()
+                rgb(MUTED).into()
             } else {
                 style.color
             },
@@ -2504,7 +2504,7 @@ impl Element for TextElement {
                                 ),
                                 size(x2 - x1, line.height),
                             ),
-                            rgba(0x8873ee60),
+                            rgba((ACCENT << 8) | 0x60),
                         ));
                     }
                 }
@@ -2519,7 +2519,7 @@ impl Element for TextElement {
                     ),
                     size(px(2.), layout.line_height),
                 ),
-                rgb(0xb29bff),
+                rgb(ACCENT),
             )
         });
         let document = input.message_document.clone();
@@ -2784,9 +2784,9 @@ impl Render for TextInput {
                                 .w(px(320.))
                                 .p_1()
                                 .rounded_md()
-                                .bg(rgb(0x24212d))
+                                .bg(rgb(SURFACE))
                                 .border_1()
-                                .border_color(rgb(0x494253))
+                                .border_color(rgb(BORDER))
                                 .shadow_lg()
                                 .on_scroll_wheel(cx.listener(
                                     |this, event: &gpui::ScrollWheelEvent, window, cx| {
@@ -2818,7 +2818,7 @@ impl Render for TextInput {
                                                 .gap_2()
                                                 .rounded_sm()
                                                 .when(index == self.completion_index, |v| {
-                                                    v.bg(rgb(0x443853))
+                                                    v.bg(rgb(SELECTED))
                                                 })
                                                 .child(
                                                     div()
@@ -2855,7 +2855,7 @@ impl Render for TextInput {
                                                                     .size(px(8.))
                                                                     .rounded_full()
                                                                     .border_1()
-                                                                    .border_color(rgb(0x24212d))
+                                                                    .border_color(rgb(SURFACE))
                                                                     .bg(rgb(color)),
                                                             )
                                                         }),
@@ -2873,7 +2873,7 @@ impl Render for TextInput {
                                                         .child(
                                                             div()
                                                                 .text_size(px(10.))
-                                                                .text_color(rgb(0xa59caf))
+                                                                .text_color(rgb(MUTED))
                                                                 .text_ellipsis()
                                                                 .child(choice.detail.clone()),
                                                         ),
@@ -2970,26 +2970,33 @@ impl Render for TextInput {
             }))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_scroll_wheel(cx.listener(Self::scroll))
-            .when(!self.read_only, |view| view.bg(rgb(0x292735)))
+            .when(!self.read_only && !self.attachment_paste, |view| {
+                view.bg(rgb(BG))
+                    .rounded_md()
+                    .border_1()
+                    .border_color(rgb(CONTROL_BORDER))
+                    .focus(|style| style.border_color(rgb(ACCENT)))
+            })
             .line_height(if self.read_only {
                 window.line_height()
             } else {
                 px(24.)
             })
-            .when(!self.read_only, |view| view.text_size(px(14.)))
-            .text_color(rgb(0xe9e7f2))
+            .when(!self.read_only, |view| view.text_size(px(15.)))
+            .text_color(rgb(TEXT))
             .child(
                 div()
                     .w_full()
                     .when(!self.read_only, |view| {
-                        view.h(px(16.
+                        view.h(px(8.
                             + 24.
                                 * if self.multiline {
                                     self.rows.clamp(1, 6) as f32
                                 } else {
                                     1.
                                 }))
-                        .p(px(8.))
+                        .px(px(8.))
+                        .py(px(4.))
                         .rounded_md()
                         .overflow_hidden()
                     })

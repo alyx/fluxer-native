@@ -5,10 +5,7 @@ use fluxer_markdown_parser::Node;
 use serde_json::Value;
 use unicode_segmentation::UnicodeSegmentation;
 
-pub fn jumbo(nodes: &[Node], standard: bool, settings: &Value) -> bool {
-    if !standard || fluxer_core::compact_messages(settings) {
-        return false;
-    }
+pub fn jumbo(nodes: &[Node]) -> bool {
     let mut count = 0;
     for node in nodes {
         match node {
@@ -73,12 +70,11 @@ mod tests {
         let mut parse = |s: &str| parser.parse(s).unwrap();
         // Unicode catalog context is installed in message_markup; custom nodes
         // exercise the same AST detector without a separate emoji recognizer.
-        assert!(jumbo(&parse("<:x:123> \n <:x:124>"), true, &Value::Null));
-        assert!(!jumbo(&parse("**<:x:123>**"), true, &Value::Null));
-        assert!(!jumbo(&parse("||<:x:123>||"), true, &Value::Null));
-        assert!(!jumbo(&parse("<:x:123>"), false, &Value::Null));
-        assert!(!jumbo(&parse(&"<:x:123> ".repeat(31)), true, &Value::Null));
-        assert!(jumbo(&parse(&"<:x:123> ".repeat(30)), true, &Value::Null));
+        assert!(jumbo(&parse("<:x:123> \n <:x:124>")));
+        assert!(!jumbo(&parse("**<:x:123>**")));
+        assert!(!jumbo(&parse("||<:x:123>||")));
+        assert!(!jumbo(&parse(&"<:x:123> ".repeat(31))));
+        assert!(jumbo(&parse(&"<:x:123> ".repeat(30))));
     }
     #[test]
     fn emoji_policy_is_independent_of_gif_autoplay_and_preserves_signed_url_fields() {

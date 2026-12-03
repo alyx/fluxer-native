@@ -192,8 +192,8 @@ impl Fluxer {
         };
         let pending = self.community_ui.pending;
         div().absolute().inset_0().bg(rgba(0x00000099)).occlude().flex().items_center().justify_center().child(
-            div().id("community-dialog").track_focus(&self.community_ui.focus).w(px(420.)).p_5().rounded_lg().bg(rgb(PANEL)).shadow_lg().flex().flex_col().gap_4()
-                .child(div().text_size(px(20.)).font_weight(FontWeight::BOLD).child(title))
+            div().id("community-dialog").track_focus(&self.community_ui.focus).w(px(if matches!(dialog, Dialog::Overview(_)) { 700. } else { 492. })).max_w(relative(0.94)).p_5().rounded_lg().bg(rgb(PANEL)).shadow_lg().flex().flex_col().gap_4()
+                .child(div().h(px(44.)).flex().items_center().border_b_1().border_color(rgb(BORDER)).text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child(title))
                 .when(edits_name, |v| {
                     let label = match dialog {
                         Dialog::Create => "Give your community a name.",
@@ -202,12 +202,12 @@ impl Fluxer {
                     v.child(label).child(self.community_ui.name.clone())
                 })
                 .when(!edits_name, |v| v.child("Leave this community? You won't see its messages anymore.").child(
-                    controls::quiet_button("delete-community-messages", if self.community_ui.delete_messages { "☑ Delete my messages" } else { "☐ Delete my messages" }).bg(rgb(if self.community_ui.selected == 1 { 0x535064 } else { 0x2b2d31 })).on_click(cx.listener(|this, _, _, cx| { this.community_ui.delete_messages = !this.community_ui.delete_messages; cx.notify(); }))
+                    controls::quiet_button("delete-community-messages", if self.community_ui.delete_messages { "☑ Delete my messages" } else { "☐ Delete my messages" }).bg(rgb(if self.community_ui.selected == 1 { 0x36434a } else { 0x242a2f })).on_click(cx.listener(|this, _, _, cx| { this.community_ui.delete_messages = !this.community_ui.delete_messages; cx.notify(); }))
                 ).child(muted("Wipe every message you've sent here on the way out. Can't be undone.")))
                 .when_some(self.community_ui.error.clone(), |v, error| v.child(div().text_color(rgb(0xe15059)).child(error)))
                 .child(div().flex().justify_end().gap_2()
-                    .child(controls::quiet_button("community-cancel", "Cancel").bg(rgb(if self.community_ui.selected == if edits_name { 1 } else { 0 } { 0x535064 } else { 0x2b2d31 })).on_click(cx.listener(|this, _, window, cx| { if !this.community_ui.pending { this.close_community_dialog(window, cx); } })))
-                    .child(controls::quiet_button("community-submit", if pending { "Please wait…" } else { submit }).bg(rgb(if self.community_ui.selected == 2 { 0x535064 } else if edits_name { ACCENT } else { 0xc43b45 })).on_click(cx.listener(|this, _, _, cx| this.submit_community(cx)))))
+                    .child(controls::quiet_button("community-cancel", "Cancel").bg(rgb(if self.community_ui.selected == if edits_name { 1 } else { 0 } { 0x36434a } else { 0x242a2f })).on_click(cx.listener(|this, _, window, cx| { if !this.community_ui.pending { this.close_community_dialog(window, cx); } })))
+                    .child(controls::quiet_button("community-submit", if pending { "Please wait…" } else { submit }).bg(rgb(if self.community_ui.selected == 2 { SELECTED } else if edits_name { ACCENT_FILL } else { 0xc43b45 })).on_click(cx.listener(|this, _, _, cx| this.submit_community(cx)))))
         ).into_any_element()
     }
 }

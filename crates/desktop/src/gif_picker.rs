@@ -214,7 +214,7 @@ impl Fluxer {
             .overflow_hidden()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(0x514861))
+            .border_color(rgb(0x3c454d))
             .bg(rgb(PANEL))
             .shadow_lg()
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -229,6 +229,25 @@ impl Fluxer {
                     this.dismiss_gif_picker(window, cx);
                 }
             }))
+            .child(
+                div()
+                    .px_1()
+                    .h(px(34.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Find a GIF"))
+                    .child(
+                        crate::controls::icon_button(
+                            "gif-close",
+                            crate::controls::Icon::Close,
+                            "Close GIF picker",
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.dismiss_gif_picker(window, cx);
+                        })),
+                    ),
+            )
             .child(
                 div()
                     .flex()
@@ -277,16 +296,6 @@ impl Fluxer {
                                 cx.notify();
                             }),
                         ),
-                    )
-                    .child(
-                        crate::controls::icon_button(
-                            "gif-close",
-                            crate::controls::Icon::Close,
-                            "Close GIF picker",
-                        )
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.dismiss_gif_picker(window, cx);
-                        })),
                     ),
             )
             .child(if picker.favorites {
@@ -363,7 +372,7 @@ impl Fluxer {
                         .bg(rgb(BG))
                         .border_1()
                         .border_color(transparent_black())
-                        .hover(|view| view.border_color(rgb(0x625474)))
+                        .hover(|view| view.border_color(rgb(0x60717e)))
                         .focus(|view| view.border_color(rgb(ACCENT)))
                         .when_some(preview, |view, source| {
                             view.child(
@@ -532,7 +541,7 @@ impl Fluxer {
                     .bg(rgb(BG))
                     .border_1()
                     .border_color(transparent_black())
-                    .hover(|view| view.border_color(rgb(0x625474)))
+                    .hover(|view| view.border_color(rgb(0x60717e)))
                     .focus(|view| view.border_color(rgb(ACCENT)))
                     .child(
                         div()
@@ -573,7 +582,7 @@ impl Fluxer {
 
 fn gif_tab(id: &'static str, label: &'static str, selected: bool) -> Stateful<Div> {
     quiet_button(id, label).when(selected, |view| {
-        view.bg(rgb(0x3b3549)).text_color(rgb(TEXT))
+        view.bg(rgb(0x334754)).text_color(rgb(TEXT))
     })
 }
 
@@ -594,9 +603,9 @@ fn gif_browse_tile(
         .overflow_hidden()
         .rounded_md()
         .border_1()
-        .border_color(rgb(0x51465f))
-        .bg(rgb(0x322b40))
-        .hover(|view| view.bg(rgb(0x463c54)).border_color(rgb(0x8d7aab)))
+        .border_color(rgb(0x3c454d))
+        .bg(rgb(0x2b3238))
+        .hover(|view| view.bg(rgb(0x303940)).border_color(rgb(0x9cc9f3)))
         .focus(|view| view.border_color(rgb(ACCENT)))
         .focusable()
         .tab_stop(true)
@@ -619,7 +628,7 @@ fn gif_browse_tile(
                         .bottom_0()
                         .left_0()
                         .right_0()
-                        .bg(rgba(0x211c2bed))
+                        .bg(rgba(0x1c2024ed))
                 })
                 .when(!has_preview, |view| {
                     view.size_full().flex().items_center().justify_center()
@@ -650,15 +659,15 @@ fn gif_favorite_button(
         .right_1()
         .size(px(24.))
         .rounded_md()
-        .bg(rgba(0x211c2bed))
+        .bg(rgba(0x1c2024ed))
         .border_1()
-        .border_color(rgb(0x5d526c))
+        .border_color(rgb(0x3c454d))
         .text_size(px(16.))
         .text_color(rgb(if is_favorite { 0xffce72 } else { TEXT }))
         .cursor_pointer()
         .focusable()
         .tab_stop(true)
-        .hover(|view| view.bg(rgb(0x473b55)))
+        .hover(|view| view.bg(rgb(0x303940)))
         .focus(|view| view.border_color(rgb(ACCENT)))
         .child(
             div()

@@ -347,7 +347,7 @@ impl Fluxer {
                                                 .border_color(rgb(if failed {
                                                     0xa54c62
                                                 } else {
-                                                    0x41394d
+                                                    0x3c454d
                                                 }))
                                                 .flex()
                                                 .flex_col()
@@ -385,7 +385,7 @@ impl Fluxer {
                                                 )
                                                 .when(!failed, |view| {
                                                     view.child(
-                                                        div().h(px(2.)).bg(rgb(0x24202d)).child(
+                                                        div().h(px(2.)).bg(rgb(0x1c2024)).child(
                                                             div()
                                                                 .h_full()
                                                                 .w(relative(

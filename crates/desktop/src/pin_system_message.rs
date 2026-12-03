@@ -92,9 +92,9 @@ impl Fluxer {
                 .focusable()
                 .tab_stop(true)
                 .cursor_pointer()
-                .text_color(rgb(0xa999ff))
+                .text_color(rgb(ACCENT))
                 .hover(|style| style.underline())
-                .focus(|style| style.underline().bg(rgb(0x3b3549)))
+                .focus(|style| style.underline().bg(rgb(HOVER)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     if let Some(action) = action {

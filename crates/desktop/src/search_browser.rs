@@ -255,6 +255,10 @@ impl Fluxer {
         );
     }
     pub(super) fn close_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_browser_for_navigation(cx);
+        self.composer.focus_handle(cx).focus(window);
+    }
+    pub(super) fn close_browser_for_navigation(&mut self, cx: &mut Context<Self>) {
         self.search
             .update(cx, |input, cx| input.reset_context_menu(cx));
         match self.search_ui.open.take() {
@@ -270,7 +274,6 @@ impl Fluxer {
             }
             None => {}
         }
-        self.composer.focus_handle(cx).focus(window);
         cx.notify();
     }
     pub(super) fn clear_browser(&mut self) {
@@ -571,16 +574,183 @@ impl Fluxer {
     pub(super) fn visible_messages(&self) -> Vec<Arc<Message>> {
         visible_window_messages(&self.state, &self.search_ui.histories)
     }
-    pub(super) fn jump_message(&mut self, message: &Message, cx: &mut Context<Self>) {
-        let allowed = self.state.current_user.as_ref().is_some_and(|user| {
+    /// A read-only view of already cached parent messages alongside a live thread.
+    /// It never loads, acknowledges, or changes the active channel.
+    pub(super) fn thread_parent_preview(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let thread = self
+            .state
+            .selected_channel
+            .and_then(|id| self.state.channels.get(&id))?;
+        if !thread.kind.is_thread() {
+            return None;
+        }
+        let parent_id = thread.parent_id?;
+        let parent = self.state.channels.get(&parent_id)?;
+        if matches!(parent.kind, ChannelType::Forum | ChannelType::Media)
+            || self.state.mature_content_gate(parent) != fluxer_core::MatureContentGate::None
+        {
+            return None;
+        }
+        let user = self.state.current_user.as_ref()?;
+        if !self.state.permissions_for(parent_id, user.id).contains(
+            fluxer_core::Permissions::VIEW_CHANNEL | fluxer_core::Permissions::READ_MESSAGE_HISTORY,
+        ) {
+            return None;
+        }
+        let messages = self.state.messages.get(&parent_id);
+        let rows: Vec<Arc<Message>> = if let (Some(cache), Some(history)) =
+            (messages, self.search_ui.histories.get(&parent_id))
+        {
+            history
+                .message_ids
+                .iter()
+                .rev()
+                .take(30)
+                .filter_map(|id| cache.get(id).cloned())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect()
+        } else {
+            messages
+                .into_iter()
+                .flat_map(|cache| cache.values().rev().take(30))
+                .cloned()
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect()
+        };
+        let name = self.display_channel_name(parent);
+        let mut body = div()
+            .id("thread-parent-preview")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(BG))
+            .child(
+                div()
+                    .h(px(48.))
+                    .px_4()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_ellipsis()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("#{name}")),
+                    )
+                    .child(
+                        quiet_button("open-thread-parent", "Open conversation").on_click(
+                            cx.listener(move |this, _, _, cx| this.select(parent_id, cx)),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .px_4()
+                    .py_2()
+                    .text_size(px(12.))
+                    .text_color(rgb(MUTED))
+                    .child("Cached conversation preview"),
+            );
+        let mut list = div()
+            .id("thread-parent-preview-list")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .px_4()
+            .pb_3()
+            .flex()
+            .flex_col();
+        if rows.is_empty() {
+            list = list.child(
+                div()
+                    .py_3()
+                    .text_color(rgb(MUTED))
+                    .child("No cached messages. Open the conversation to load its history."),
+            );
+        }
+        for message in rows {
+            let text = chat_helpers::display_text(&message);
+            // The full markup renderer conceals spoilers; a plain preview must not reveal them.
+            let content = if self.streaming().enabled {
+                "Open the conversation to view this message".to_owned()
+            } else if text.contains("||") {
+                "Message contains concealed content".to_owned()
+            } else if text.is_empty() {
+                "Attachment or rich message".to_owned()
+            } else {
+                text.chars().take(400).collect()
+            };
+            let name = self
+                .streaming()
+                .name(message.author.display_name())
+                .into_owned();
+            list = list.child(
+                div()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(name),
+                    )
+                    .child(
+                        div()
+                            .mt_1()
+                            .text_size(px(13.))
+                            .text_color(rgb(MUTED))
+                            .child(crate::emoji_sprites::unicode_text(
+                                &content,
+                                13.,
+                                window.scale_factor() > 1.,
+                                cx,
+                            )),
+                    ),
+            );
+        }
+        body = body.child(list);
+        Some(body.into_any_element())
+    }
+    fn can_jump_message(&self, message: &Message) -> bool {
+        self.state.current_user.as_ref().is_some_and(|user| {
             self.state
                 .permissions_for(message.channel_id, user.id)
                 .contains(
                     fluxer_core::Permissions::VIEW_CHANNEL
                         | fluxer_core::Permissions::READ_MESSAGE_HISTORY,
                 )
-        });
-        if !allowed {
+        })
+    }
+    pub(super) fn jump_message_in_window(
+        &mut self,
+        message: &Message,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let allowed = self.can_jump_message(message);
+        self.jump_message(message, cx);
+        if allowed && window.viewport_size().width < px(900.) && self.search_ui.open.is_some() {
+            self.close_browser(window, cx);
+        }
+    }
+    pub(super) fn jump_message(&mut self, message: &Message, cx: &mut Context<Self>) {
+        if !self.can_jump_message(message) {
             self.error = Some("You do not have permission to read this message history.".into());
             cx.notify();
             return;
@@ -608,6 +778,7 @@ impl Fluxer {
         self.search_ui.center_scheduled = false;
         self.search_ui.highlight = Some((message.channel_id, message.id));
         self.pane = Pane::Chat;
+        self.navigation_open = false;
         self.command(
             Command::JumpToMessage {
                 channel_id: message.channel_id,
@@ -714,7 +885,7 @@ impl Fluxer {
                         div()
                             .px_4()
                             .py_2()
-                            .bg(rgb(0x302b44))
+                            .bg(rgb(0x2b3238))
                             .flex()
                             .items_center()
                             .flex_wrap()
@@ -933,7 +1104,7 @@ impl Fluxer {
                 .mb_2()
                 .rounded_lg()
                 .border_1()
-                .border_color(rgb(0x393343))
+                .border_color(rgb(0x3c454d))
                 .flex()
                 .gap_2()
                 .child(pin_system_message::gutter())
@@ -985,11 +1156,13 @@ impl Fluxer {
             .mb_2()
             .rounded_lg()
             .border_1()
-            .border_color(rgb(0x393343))
-            .hover(|style| style.bg(rgb(0x2b2836)).border_color(rgb(0x514660)))
+            .border_color(transparent_black())
+            .hover(|style| style.bg(rgb(0x303940)).border_color(rgb(0x3c454d)))
             .focus(|style| style.border_color(rgb(ACCENT)))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| this.jump_message(&direct, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.jump_message_in_window(&direct, window, cx)
+            }))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -1007,75 +1180,50 @@ impl Fluxer {
             .flex_col()
             .gap_2()
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .pr(px(64.))
-                    .child(
-                        self.profile_trigger(
+                div().flex().items_center().gap_2().pr(px(64.)).child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
                             div()
-                                .id(("browse-profile-avatar", message.id.0))
-                                .size(px(26.))
-                                .child(rich_message::avatar(
-                                    &message.author,
-                                    self.media_endpoint.as_deref(),
-                                    26.,
-                                )),
-                            message.author.clone(),
-                            self.state
-                                .channels
-                                .get(&message.channel_id)
-                                .and_then(|channel| channel.guild_id),
-                            crate::profile_triggers::message_is_webhook(&message),
-                            cx,
-                        ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .items_start()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .id(("browse-profile-name", message.id.0))
-                                    .max_w_full()
-                                    .text_ellipsis()
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(crate::emoji_sprites::unicode_text(
-                                        &self.streaming().name(message.author.display_name()),
-                                        12.,
-                                        window.scale_factor() > 1.,
+                                .id(("browse-profile-name", message.id.0))
+                                .max_w_full()
+                                .text_ellipsis()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(crate::emoji_sprites::unicode_text(
+                                    &self.streaming().name(message.author.display_name()),
+                                    12.,
+                                    window.scale_factor() > 1.,
+                                    cx,
+                                ))
+                                .map(|view| {
+                                    self.profile_trigger(
+                                        view,
+                                        message.author.clone(),
+                                        self.state
+                                            .channels
+                                            .get(&message.channel_id)
+                                            .and_then(|channel| channel.guild_id),
+                                        crate::profile_triggers::message_is_webhook(&message),
                                         cx,
-                                    ))
-                                    .map(|view| {
-                                        self.profile_trigger(
-                                            view,
-                                            message.author.clone(),
-                                            self.state
-                                                .channels
-                                                .get(&message.channel_id)
-                                                .and_then(|channel| channel.guild_id),
-                                            crate::profile_triggers::message_is_webhook(&message),
-                                            cx,
-                                        )
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(10.))
-                                    .text_color(rgb(MUTED))
-                                    .text_ellipsis()
-                                    .child(format!(
-                                        "#{channel} · {}",
-                                        message_time(&message.timestamp)
-                                    )),
-                            ),
-                    ),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(rgb(MUTED))
+                                .text_ellipsis()
+                                .child(format!(
+                                    "· #{channel} · {}",
+                                    message_time(&message.timestamp)
+                                )),
+                        ),
+                ),
             )
             .when(has_text, |view| {
                 view.child(
@@ -1140,9 +1288,9 @@ impl Fluxer {
                         icon_button(("browse-jump", message.id.0), Icon::Jump, "Jump to message")
                             .opacity(0.55)
                             .group_hover("message-preview", |style| style.opacity(1.))
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
-                                this.jump_message(&jump, cx);
+                                this.jump_message_in_window(&jump, window, cx);
                             })),
                     )
                     .child(
@@ -1165,20 +1313,25 @@ impl Fluxer {
     }
     pub(super) fn browser_pane(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let pins = self.search_ui.open == Some(BrowserTab::Pins);
-        let width = if window.viewport_size().width < px(1200.) {
-            340.
+        let viewport_width = window.viewport_size().width;
+        let width = if viewport_width < px(550.) {
+            viewport_width
+        } else if viewport_width < px(900.) {
+            viewport_width - px(214.)
+        } else if viewport_width < px(1100.) {
+            px(348.)
         } else {
-            390.
+            px(429.)
         };
         let mut body = div()
-            .w(px(width))
+            .w(width)
             .flex_shrink_0()
             .h_full()
             .min_h_0()
             .flex()
             .flex_col()
             .border_l_1()
-            .border_color(rgb(0x40374b))
+            .border_color(rgb(0x3c454d))
             .bg(rgb(PANEL))
             .child(
                 div()
@@ -1189,10 +1342,35 @@ impl Fluxer {
                     .items_center()
                     .gap_2()
                     .child(
-                        quiet_button("browse-search-tab", "Search")
+                        div()
+                            .flex_1()
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(if pins {
+                                "Pinned messages"
+                            } else {
+                                "Search messages"
+                            }),
+                    )
+                    .child(
+                        icon_button("close-browser", Icon::Close, "Close search and pins")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_browser(window, cx)),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .px_3()
+                    .pb_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        quiet_button("browse-search-tab", "Messages")
                             .px_2()
                             .py_1()
-                            .when(!pins, |view| view.bg(rgb(0x57428b)))
+                            .when(!pins, |view| view.bg(rgb(0x334754)))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.open_search(window, cx)),
                             ),
@@ -1201,15 +1379,8 @@ impl Fluxer {
                         quiet_button("browse-pins-tab", "Pinned")
                             .px_2()
                             .py_1()
-                            .when(pins, |view| view.bg(rgb(0x57428b)))
+                            .when(pins, |view| view.bg(rgb(0x334754)))
                             .on_click(cx.listener(|this, _, _, cx| this.open_pins(cx))),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        icon_button("close-browser", Icon::Close, "Close search and pins")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_browser(window, cx)),
-                            ),
                     ),
             )
             .when_some(self.search_ui.mutation_error.clone(), |view, error| {
@@ -1651,7 +1822,7 @@ impl Fluxer {
                     .occlude()
                     .rounded_lg()
                     .border_1()
-                    .border_color(rgb(0x514861))
+                    .border_color(rgb(0x3c454d))
                     .bg(rgb(PANEL))
                     .shadow_lg()
                     .flex()
@@ -1702,7 +1873,7 @@ impl Fluxer {
                                     },
                                 )
                                 .track_focus(&self.search_ui.pin_confirm_focus)
-                                .bg(rgb(0x7255c8))
+                                .bg(rgb(0x315775))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.accept_pin_confirmation(window, cx),
                                 )),

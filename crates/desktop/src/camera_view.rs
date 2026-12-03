@@ -102,7 +102,7 @@ impl Fluxer {
             .child(
                 div()
                     .h(px(94.))
-                    .bg(rgb(0x09080b))
+                    .bg(rgb(0x14181b))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -183,7 +183,7 @@ impl Fluxer {
                         tile.child(
                             div()
                                 .h(px(94.))
-                                .bg(rgb(0x09080b))
+                                .bg(rgb(0x14181b))
                                 .flex()
                                 .items_center()
                                 .justify_center()

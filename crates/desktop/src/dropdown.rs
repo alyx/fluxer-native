@@ -292,14 +292,14 @@ impl Render for Dropdown {
                     .gap_3()
                     .rounded_md()
                     .border_1()
-                    .border_color(rgb(0x484054))
-                    .bg(rgb(0x292633))
+                    .border_color(rgb(0x3c454d))
+                    .bg(rgb(0x2b3238))
                     .text_size(px(13.))
                     .cursor_pointer()
                     .key_context("Dropdown")
                     .track_focus(&self.focus)
                     .focus(|style| style.border_color(rgb(super::ACCENT)))
-                    .hover(|style| style.bg(rgb(0x353142)))
+                    .hover(|style| style.bg(rgb(0x303940)))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                         // Enter/Space also synthesize a GPUI click. key_down
@@ -350,8 +350,8 @@ impl Render for Dropdown {
                                                 .p_1()
                                                 .rounded_md()
                                                 .border_1()
-                                                .border_color(rgb(0x514861))
-                                                .bg(rgb(0x252330))
+                                                .border_color(rgb(0x3c454d))
+                                                .bg(rgb(0x242a2f))
                                                 .shadow_lg()
                                                 .on_mouse_down_out(cx.listener(
                                                     |this, event: &MouseDownEvent, _, cx| {
@@ -380,11 +380,11 @@ impl Render for Dropdown {
                                                             .cursor_pointer()
                                                             .text_size(px(13.))
                                                             .bg(rgb(if index == self.highlighted {
-                                                                0x44395e
+                                                                0x303940
                                                             } else {
-                                                                0x252330
+                                                                0x242a2f
                                                             }))
-                                                            .hover(|style| style.bg(rgb(0x44395e)))
+                                                            .hover(|style| style.bg(rgb(0x303940)))
                                                             .child(
                                                                 div()
                                                                     .w(px(16.))

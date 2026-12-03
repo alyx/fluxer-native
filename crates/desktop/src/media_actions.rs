@@ -710,7 +710,7 @@ impl Fluxer {
                     .p_2()
                     .rounded_md()
                     .border_1()
-                    .border_color(rgb(0x4c4458))
+                    .border_color(rgb(BORDER))
                     .bg(rgb(PANEL))
                     .child(
                         div()
@@ -768,7 +768,7 @@ impl Fluxer {
                     .p_2()
                     .rounded_md()
                     .border_1()
-                    .border_color(rgb(0x4c4458))
+                    .border_color(rgb(BORDER))
                     .bg(rgb(PANEL))
                     .child(emoji_sprites::unicode_text(text, 12., false, cx))
                     .into_any_element()

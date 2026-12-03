@@ -163,8 +163,7 @@ impl Fluxer {
             .h(px(360.))
             .overflow_y_scroll()
             .flex()
-            .flex_col()
-            .gap_1();
+            .flex_col();
         for row in &self.audit_ui.rows {
             let actor_id = row["user_id"].as_str().unwrap_or("");
             let actor = self
@@ -193,11 +192,11 @@ impl Fluxer {
                 .unwrap_or_default();
             list = list.child(
                 div()
-                    .p_2()
-                    .rounded_md()
-                    .bg(rgb(0x303138))
+                    .py_2()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
                     .child(format!("{actor} · {action} · {target}"))
-                    .child(div().text_color(rgb(0xaaaab3)).child(format!(
+                    .child(div().text_color(rgb(MUTED)).child(format!(
                         "Entry {}{reason}",
                         row["id"].as_str().unwrap_or("—")
                     ))),
@@ -206,7 +205,8 @@ impl Fluxer {
         let mut panel = div()
             .id("audit-dialog")
             .track_focus(&self.audit_ui.focus)
-            .w(px(560.))
+            .w(px(800.))
+            .max_w(relative(0.94))
             .p_5()
             .rounded_lg()
             .bg(rgb(PANEL))
@@ -215,8 +215,13 @@ impl Fluxer {
             .gap_3()
             .child(
                 div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
+                    .h(px(44.))
+                    .flex()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child("Audit log"),
             );
         if self.audit_ui.rows.is_empty() && !self.audit_ui.pending && self.audit_ui.error.is_none()
