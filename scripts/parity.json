@@ -13,7 +13,7 @@
       "milestone": "M0",
       "status": "partial",
       "acceptance": "Keyboard navigation, focus, screen reader semantics, reduced motion, contrast, scaling, text selection.",
-      "evidence": "Native keyboard shortcuts and focus handling, selectable chat text, font sizing and a persisted reduced-motion preference. Screen-reader semantics, contrast and end-to-end keyboard review remain open. See REVIEW.md."
+      "evidence": "Native keyboard shortcuts and focus handling, selectable chat text, font sizing and a persisted reduced-motion preference. Screen-reader semantics, contrast and end-to-end keyboard review remain open."
     },
     {
       "id": "account_engine",
@@ -27,8 +27,7 @@
       "source": "fluxer_app/src/features/app",
       "milestone": "M0",
       "status": "partial",
-      "acceptance": "Native app shell, layouts, dialogs, launch lifecycle, instance capabilities and product flags.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Native app shell, layouts, dialogs, launch lifecycle, instance capabilities and product flags."
     },
     {
       "id": "auth",
@@ -36,7 +35,7 @@
       "milestone": "M5",
       "status": "partial",
       "acceptance": "Login, registration, unclaimed accounts, recovery, MFA, passkeys, SSO, verification and sudo.",
-      "evidence": "Native sign-in and verification handoff, confirmed device revocation proofs and a native password reset request with browser CAPTCHA/reset continuation. Native registration and reset-token/MFA UI remain open. See STATUS.md."
+      "evidence": "Native sign-in and verification handoff, confirmed device revocation proofs and a native password reset request with browser CAPTCHA/reset continuation. Native registration and reset-token/MFA UI remain open."
     },
     {
       "id": "channel",
@@ -44,7 +43,7 @@
       "milestone": "M1",
       "status": "partial",
       "acceptance": "Community categories, text/voice channels, ordering, history, composer, context actions and settings.",
-      "evidence": "Channel/category create, rename, topics, confirmed deletion, and permission-gated moves by category or sibling position. Drag-and-drop and full channel settings remain open. See STATUS.md and REVIEW.md."
+      "evidence": "Channel/category create, rename, topics, confirmed deletion, and permission-gated moves by category or sibling position. Drag-and-drop and full channel settings remain open."
     },
     {
       "id": "code_highlighting",
@@ -52,7 +51,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Language-aware code blocks, inline code, copy and supported language coverage.",
-      "evidence": "Arborium highlighting with language aliases and plain-text fallback, inline code styling, and exact code-block Copy. See qa/chat3-rich-blocks.md for coverage and remaining GUI checks."
+      "evidence": "Arborium highlighting with language aliases and plain-text fallback, inline code styling, and exact code-block Copy."
     },
     {
       "id": "connection",
@@ -60,7 +59,7 @@
       "milestone": "M5",
       "status": "partial",
       "acceptance": "Linked external accounts, verification, authorize/deauthorize and callback handling.",
-      "evidence": "Linked account list, visibility edits and confirmed unlink with authoritative refresh. Authorized apps, creation and callback flows remain open. See STATUS.md."
+      "evidence": "Linked account list, visibility edits and confirmed unlink with authoritative refresh. Authorized apps, creation and callback flows remain open."
     },
     {
       "id": "devtools",
@@ -75,7 +74,7 @@
       "milestone": "M4",
       "status": "partial",
       "acceptance": "Explore, filters, previews, join, visitor behavior and community listing management.",
-      "evidence": "Native Explore directory with instance-scoped search, category/language filters, pagination and explicit confirmed joins. Visitor previews and listing management remain open. See qa/discovery.md."
+      "evidence": "Native Explore directory with instance-scoped search, category/language filters, pagination and explicit confirmed joins. Visitor previews and listing management remain open."
     },
     {
       "id": "emoji",
@@ -83,7 +82,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Unicode/custom emoji, aliases, animated emoji, skin tone and emoji rendering.",
-      "evidence": "Bundled Unicode art with aliases and skin-tone selection, custom emoji, static/animated and jumbo chat rendering, and animation preferences. See CHAT_PARITY_2026_11_16.md for art coverage and live review gaps."
+      "evidence": "Bundled Unicode art with aliases and skin-tone selection, custom emoji, static/animated and jumbo chat rendering, and animation preferences."
     },
     {
       "id": "experiment",
@@ -98,7 +97,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "GIFs, stickers, custom emoji, saved media, favorites, expression assets and entitlements.",
-      "evidence": "Native GIF search, synchronized URL favorite edits, and community stickers. Saved-media-backed editing remains open. See STATUS.md and REVIEW.md."
+      "evidence": "Native GIF search, synchronized URL favorite edits, and community stickers. Saved-media-backed editing remains open."
     },
     {
       "id": "forum",
@@ -106,15 +105,14 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Forum settings/tags, posts, sorting/filter/search, post creation, unread tracking and moderation.",
-      "evidence": "Forum/media pagination and tag filtering, text post creation, staged attachments and media posts with source-compatible first-message upload metadata. Live permissions, upload failure/retry and moderation remain open. See STATUS.md."
+      "evidence": "Forum/media pagination and tag filtering, text post creation, staged attachments and media posts with source-compatible first-message upload metadata. Live permissions, upload failure/retry and moderation remain open."
     },
     {
       "id": "gateway",
       "source": "fluxer_app/src/features/gateway",
       "milestone": "M1",
       "status": "partial",
-      "acceptance": "Identify, ready, heartbeat, resume/reconnect, dispatch reduction, lazy subscriptions and snapshots.",
-      "evidence": "See STATUS.md; core/protocol/media foundations implemented, release acceptance incomplete."
+      "acceptance": "Identify, ready, heartbeat, resume/reconnect, dispatch reduction, lazy subscriptions and snapshots."
     },
     {
       "id": "gift",
@@ -122,7 +120,7 @@
       "milestone": "M6",
       "status": "partial",
       "acceptance": "Gift redemption, purchase handoff and gift code lifecycle.",
-      "evidence": "Native gift inventory with available and redeemed entries and explicit code copy for available gifts. Purchase, redeem, delivery and unread handling remain open. See STATUS.md."
+      "evidence": "Native gift inventory with available and redeemed entries and explicit code copy for available gifts. Purchase, redeem, delivery and unread handling remain open."
     },
     {
       "id": "guild",
@@ -130,7 +128,7 @@
       "milestone": "M1",
       "status": "partial",
       "acceptance": "Community list and channel loading; M4 adds CRUD, roles, bans, audit log and integrations.",
-      "evidence": "Native community creation, joins and leave, invite and channel administration, role definition CRUD, paginated audit log, bans and channel webhooks. Role ordering, richer audit changes and remaining settings need coverage. See STATUS.md."
+      "evidence": "Native community creation, joins and leave, invite and channel administration, role definition CRUD, paginated audit log, bans and channel webhooks. Role ordering, richer audit changes and remaining settings need coverage."
     },
     {
       "id": "i18n",
@@ -146,15 +144,14 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Mentions, unreads, saved/pinned items, navigation and read state synchronization.",
-      "evidence": "Unreads from current read state and server-backed Mentions with filters, pagination, retry and navigation. Saved and pinned items are outside the Inbox UI. Cross-client read-state review remains pending (REVIEW.md PUSH-E)."
+      "evidence": "Unreads from current read state and server-backed Mentions with filters, pagination, retry and navigation. Saved and pinned items are outside the Inbox UI. Cross-client read-state review remains pending."
     },
     {
       "id": "input",
       "source": "fluxer_app/src/features/input",
       "milestone": "M0",
       "status": "partial",
-      "acceptance": "Native editing, IME, clipboard, selection, multiline input, shortcuts and composition.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Native editing, IME, clipboard, selection, multiline input, shortcuts and composition."
     },
     {
       "id": "invite",
@@ -162,7 +159,7 @@
       "milestone": "M4",
       "status": "partial",
       "acceptance": "Resolve/preview/accept/create/revoke invites, vanity links, guest/login continuation.",
-      "evidence": "Current-instance joins, community invite creation, list and confirmed revocation, and desktop invite links. See STATUS.md and REVIEW.md."
+      "evidence": "Current-instance joins, community invite creation, list and confirmed revocation, and desktop invite links."
     },
     {
       "id": "lexical",
@@ -170,23 +167,21 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Equivalent rich composer behavior, selections, mention/autocomplete, paste and undo.",
-      "evidence": "Native selection, clipboard and undo/redo with keyboard and pointer completion for user, role, channel and emoji tokens. Real-account suggestions and physical IME acceptance remain open (REVIEW.md PUSH-C, U9 and U11)."
+      "evidence": "Native selection, clipboard and undo/redo with keyboard and pointer completion for user, role, channel and emoji tokens. Real-account suggestions and physical IME acceptance remain open."
     },
     {
       "id": "member",
       "source": "fluxer_app/src/features/member",
       "milestone": "M1",
       "status": "partial",
-      "acceptance": "Members and roles for current communities; M4 adds management, search, chunking and hierarchy.",
-      "evidence": "See STATUS.md; core/protocol/media foundations implemented, release acceptance incomplete."
+      "acceptance": "Members and roles for current communities; M4 adds management, search, chunking and hierarchy."
     },
     {
       "id": "messaging",
       "source": "fluxer_app/src/features/messaging",
       "milestone": "M1",
       "status": "partial",
-      "acceptance": "History, send/edit/delete/reply/reactions, live updates, attachments and delivery errors; rich rendering M3.",
-      "evidence": "See STATUS.md; core/protocol/media foundations implemented, release acceptance incomplete."
+      "acceptance": "History, send/edit/delete/reply/reactions, live updates, attachments and delivery errors; rich rendering M3."
     },
     {
       "id": "moderation",
@@ -194,7 +189,7 @@
       "milestone": "M4",
       "status": "partial",
       "acceptance": "Reports, verification gates, mature content rules, bans/timeouts and safety flows.",
-      "evidence": "Permission-gated kick, timeout, permanent ban, ban listing and revocation. Chat and forum views gate mature content and scoped warnings. Reports, regional gating and complete entry-point coverage remain open. See STATUS.md."
+      "evidence": "Permission-gated kick, timeout, permanent ban, ban listing and revocation. Chat and forum views gate mature content and scoped warnings. Reports, regional gating and complete entry-point coverage remain open."
     },
     {
       "id": "navigation",
@@ -202,7 +197,7 @@
       "milestone": "M0",
       "status": "partial",
       "acceptance": "Routes, back/forward, quick switcher, channel/message jump and deep-link targets.",
-      "evidence": "Native Quick Switcher, channel/message navigation and Linux desktop links for home, channels, messages and invites. Broader route and navigation acceptance remains open. See STATUS.md and REVIEW.md."
+      "evidence": "Native Quick Switcher, channel/message navigation and Linux desktop links for home, channels, messages and invites. Broader route and navigation acceptance remains open."
     },
     {
       "id": "notification",
@@ -210,7 +205,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Mention/unread/sound policy, channel/guild overrides, desktop notification delivery and navigation.",
-      "evidence": "Linux desktop delivery and click navigation, sounds, read/delete clearing, mute and notification-level overrides, and guild mention suppression. Actual OS and two-client acceptance remain open (REVIEW.md EXP-5 and NOV19B-3)."
+      "evidence": "Linux desktop delivery and click navigation, sounds, read/delete clearing, mute and notification-level overrides, and guild mention suppression. Actual OS and two-client acceptance remain open."
     },
     {
       "id": "permissions",
@@ -218,15 +213,14 @@
       "milestone": "M1",
       "status": "partial",
       "acceptance": "Owner/admin, role hierarchy, everyone/role/member overwrites, implicit permissions and live invalidation.",
-      "evidence": "Core permissions, permission-gated role management and role/member channel overwrite creation, editing and removal. Member picker uses loaded members. Full hierarchy/editor coverage and release acceptance remain open. See STATUS.md."
+      "evidence": "Core permissions, permission-gated role management and role/member channel overwrite creation, editing and removal. Member picker uses loaded members. Full hierarchy/editor coverage and release acceptance remain open."
     },
     {
       "id": "platform",
       "source": "fluxer_app/src/features/platform",
       "milestone": "M6",
       "status": "partial",
-      "acceptance": "Native OS ports, persistence, network/runtime policy, storage and platform capability boundaries.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Native OS ports, persistence, network/runtime policy, storage and platform capability boundaries."
     },
     {
       "id": "premium",
@@ -234,7 +228,7 @@
       "milestone": "M6",
       "status": "partial",
       "acceptance": "Plutonium entitlements, subscription lifecycle, checkout returns, billing and Operator Pass.",
-      "evidence": "Plutonium entitlement and perk status plus hosted gift inventory. Checkout, return, billing mutations and full gift flows remain open. See STATUS.md."
+      "evidence": "Plutonium entitlement and perk status plus hosted gift inventory. Checkout, return, billing mutations and full gift flows remain open."
     },
     {
       "id": "presence",
@@ -242,15 +236,14 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Online/idle/DND/invisible, custom status, presence updates and suppression rules.",
-      "evidence": "Gateway presence display, online/idle/DND/invisible selection, timed resets, custom text and emoji, and system-idle projection. Live timing, idle and cross-client acceptance remain open (REVIEW.md EXP-4)."
+      "evidence": "Gateway presence display, online/idle/DND/invisible selection, timed resets, custom text and emoji, and system-idle projection. Live timing, idle and cross-client acceptance remain open."
     },
     {
       "id": "read_state",
       "source": "fluxer_app/src/features/read_state",
       "milestone": "M1",
       "status": "partial",
-      "acceptance": "Channel read acknowledgments, mention counts, unread jumps and synchronization.",
-      "evidence": "See STATUS.md; core/protocol/media foundations implemented, release acceptance incomplete."
+      "acceptance": "Channel read acknowledgments, mention counts, unread jumps and synchronization."
     },
     {
       "id": "relationship",
@@ -258,7 +251,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Friends, pending requests, add/remove, block/unblock and DM restrictions.",
-      "evidence": "Friends tabs, pending request actions, remove/block/unblock, and DM entry points with gateway reconciliation. Populated live states and cross-client DM restriction behavior still require acceptance (REVIEW.md PUSH-D)."
+      "evidence": "Friends tabs, pending request actions, remove/block/unblock, and DM entry points with gateway reconciliation. Populated live states and cross-client DM restriction behavior still require acceptance."
     },
     {
       "id": "search",
@@ -266,7 +259,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Remote message search, filters, pagination, jump-to-message and quick switcher.",
-      "evidence": "Server-backed search with source-query fixtures, historical jumps, filter suggestions, and scoped recent searches plus Quick Switcher. Full autocomplete, mature-content coverage and live acceptance remain open. See STATUS.md and REVIEW.md."
+      "evidence": "Server-backed search with source-query fixtures, historical jumps, filter suggestions, and scoped recent searches plus Quick Switcher. Full autocomplete, mature-content coverage and live acceptance remain open."
     },
     {
       "id": "slowmode",
@@ -274,7 +267,7 @@
       "milestone": "M1",
       "status": "partial",
       "acceptance": "Server-enforced slowmode countdown and permissions-aware send availability.",
-      "evidence": "Per-channel countdown and composer send gating use local cooldowns, authoritative server retry timing and bypass permission. Live exemption and rejection behavior still require acceptance (REVIEW.md PUSH-C)."
+      "evidence": "Per-channel countdown and composer send gating use local cooldowns, authoritative server retry timing and bypass permission. Live exemption and rejection behavior still require acceptance."
     },
     {
       "id": "streamer_mode",
@@ -296,8 +289,7 @@
       "source": "fluxer_app/src/features/theme",
       "milestone": "M0",
       "status": "partial",
-      "acceptance": "Native base palette, appearance and font/scale preferences; theme links and sharing M5.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Native base palette, appearance and font/scale preferences; theme links and sharing M5."
     },
     {
       "id": "theme_settings",
@@ -305,7 +297,7 @@
       "milestone": "M5",
       "status": "partial",
       "acceptance": "Theme import/export, colors, fonts, local file watching and supported custom style semantics.",
-      "evidence": "Device-local Dark and Coal presets applied to root and navigation surfaces. Full palettes, custom theme import/export and file watching remain open. See STATUS.md."
+      "evidence": "Device-local Dark and Coal presets applied to root and navigation surfaces. Full palettes, custom theme import/export and file watching remain open."
     },
     {
       "id": "threads",
@@ -313,7 +305,7 @@
       "milestone": "M3",
       "status": "partial",
       "acceptance": "Create/join/leave, roster, archive/lock, notifications, unread, browsing and side panels.",
-      "evidence": "Active/archived browsing and public join/leave, private and message-started creation, owner archive/lock. Starter text, private membership and full moderator/read parity remain open. See STATUS.md."
+      "evidence": "Active/archived browsing and public join/leave, private and message-started creation, owner archive/lock. Starter text, private membership and full moderator/read parity remain open."
     },
     {
       "id": "trusted_domain",
@@ -321,23 +313,21 @@
       "milestone": "M4",
       "status": "partial",
       "acceptance": "External link confirmation, trusted-domain list and deceptive link handling.",
-      "evidence": "External link warning can save an exact host after explicit consent. Trusted domains can be removed and cleared in settings. Full link settings and live acceptance remain open. See STATUS.md."
+      "evidence": "External link warning can save an exact host after explicit consent. Trusted domains can be removed and cleared in settings. Full link settings and live acceptance remain open."
     },
     {
       "id": "typing",
       "source": "fluxer_app/src/features/typing",
       "milestone": "M1",
       "status": "partial",
-      "acceptance": "Typing send throttling, incoming expiry and participant display.",
-      "evidence": "See STATUS.md; core/protocol/media foundations implemented, release acceptance incomplete."
+      "acceptance": "Typing send throttling, incoming expiry and participant display."
     },
     {
       "id": "ui",
       "source": "fluxer_app/src/features/ui",
       "milestone": "M0",
       "status": "partial",
-      "acceptance": "Reusable native widgets, dialogs, menus, lists, tooltips and keyboard focus.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Reusable native widgets, dialogs, menus, lists, tooltips and keyboard focus."
     },
     {
       "id": "updater",
@@ -352,7 +342,7 @@
       "milestone": "M5",
       "status": "partial",
       "acceptance": "Profiles, preferences, account/security/devices, privacy, settings registry and applications.",
-      "evidence": "Profile modal, own text and static avatar/banner edits, privacy preferences, and non-current session revocation with password, TOTP or backup-code proof. See STATUS.md, REVIEW.md and ACCOUNT_SESSIONS_SUDO.md."
+      "evidence": "Profile modal, own text and static avatar/banner edits, privacy preferences, and non-current session revocation with password, TOTP or backup-code proof."
     },
     {
       "id": "voice",
@@ -360,7 +350,7 @@
       "milestone": "M2",
       "status": "partial",
       "acceptance": "Native calls, microphone/playout, device/gain/DSP/PTT, screen/video/audio share, encryption and reconnect.",
-      "evidence": "Community and private calls, microphone and playout, screen and application audio sharing, and Linux camera capture and receive. Device and live interoperability acceptance remains open."
+      "evidence": "Community and private calls, microphone and playout, screen sharing, Linux share audio, and camera capture on Linux and macOS. Device and live interoperability acceptance remain open."
     },
     {
       "id": "webhook",
@@ -368,15 +358,14 @@
       "milestone": "M4",
       "status": "partial",
       "acceptance": "Create/edit/delete webhooks, secrets, channel destinations and integration views.",
-      "evidence": "Channel permission-gated webhook list, copy URL, create, rename and confirmed delete. Avatar, destination changes and additional webhooks UI remain open. See STATUS.md."
+      "evidence": "Channel permission-gated webhook list, copy URL, create, rename and confirmed delete. Avatar, destination changes and additional webhooks UI remain open."
     },
     {
       "id": "window",
       "source": "fluxer_app/src/features/window",
       "milestone": "M6",
       "status": "partial",
-      "acceptance": "Window state, fullscreen, popouts, geometry and native lifecycle.",
-      "evidence": "Native client implementation and tests; see STATUS.md for scope and release gaps."
+      "acceptance": "Window state, fullscreen, popouts, geometry and native lifecycle."
     }
   ],
   "native_addons": [

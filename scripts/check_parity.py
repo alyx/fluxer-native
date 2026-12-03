@@ -9,7 +9,7 @@ NATIVE = Path(__file__).resolve().parents[1]
 ROOT = NATIVE / "upstream/fluxer"
 if not (ROOT / "fluxer_app").is_dir():
     sys.exit("Initialize the Fluxer submodule with git submodule update --init.")
-ledger = json.loads((NATIVE / "parity.json").read_text())
+ledger = json.loads(Path(__file__).with_name("parity.json").read_text())
 errors = []
 
 

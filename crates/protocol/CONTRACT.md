@@ -33,11 +33,11 @@ browser or invent an Electron version.
 - LocalPresence preferences, idle/away detection, custom status and broader account
   preference persistence are incomplete; the initial native session uses online.
 - Remaining auth ceremonies include WebAuthn, SSO/browser handoff, registration,
-  CAPTCHA inside GPUI, recovery, sudo, account restrictions and secure multi-account
+  CAPTCHA inside GPUI, recovery, account restrictions and secure multi-account
   storage. Browser handoff can use the existing web sign-in ceremonies; native
   deep-link return registration is not implemented.
-- REST coverage remains partial: rich messages, thread/forum
-  workflows, moderation and other feature areas are tracked in `parity.json`.
+- The [parity inventory](../../scripts/parity.json) tracks remaining REST
+  coverage, including rich messages, threads, forums, and moderation.
 - Gateway coverage remains partial: member lists, complete resync/error recovery,
   all dispatch types, member/thread/sidebar/visitor subscriptions, account
   lifecycle and background account sessions. Saved locale and guild restore
@@ -74,6 +74,23 @@ browser or invent an Electron version.
 Source-backed tests and an authenticated two-client comparison are both required
 before closing these gaps. Avoid logging real tokens, passwords or call keys in
 comparison traces.
+
+## Device revocation
+
+The user confirms revocation of one non-current device before the first POST.
+The controller binds the target to the account and instance and rechecks the
+device list before each attempt. Some sessions can pass sudo without a challenge.
+
+On `SUDO_MODE_REQUIRED`, the client uses password proof if advertised without
+MFA, or TOTP or backup codes with `mfa_method: totp`. WebAuthn, email, and SSO
+reauthentication challenges fail closed. The logout request carries the proof,
+and the client discards any returned sudo token. After an uncertain network
+outcome, check the device list before retrying. Closing the prompt cannot undo
+a POST the server already received.
+
+Source contracts are `fluxer_api/src/api/auth/AuthController.ts`,
+`SudoVerificationService.ts`, `SudoMethods.ts`, `SudoModeMiddleware.ts`, and
+the classic client's `AuthSessionCommands.ts`.
 
 ## Attachment upload contract
 

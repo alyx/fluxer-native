@@ -77,8 +77,7 @@ Known limits: the AEC reference is the 48 kHz stereo mixer before final hardware
 resampling/mono downmix; physical DAC/acoustic delay is not measured. Real
 headset/speaker echo behavior needs hardware testing. Streamr
 speaker enrollment/isolation, other effects, and global OS push-to-talk hooks
-are not ported. Streamr is deferred in [PLAN.md](../../PLAN.md) and needs its separate
-service, model assets, and enrollment UI.
+are not ported. Streamr would need its service, model assets, and enrollment UI.
 Hot-unplug errors require refreshing/selecting another device; automatic
 preferred-device fallback is pending. CPAL identifiers on other platforms contain
 index/name and are not stable persistence keys. Linux PipeWire choices use exact
