@@ -23,6 +23,7 @@ const DEFAULT_ASPECT: f32 = 16. / 9.;
 // to portrait videos keeps both orientations legible without imposing 16:9.
 const MIN_SHORT_EDGE: f64 = 148. * 9. / 16.;
 const EXHAUSTIVE_COUNT: usize = 10;
+const MAX_COMPARABLE_ASPECT_RATIO: f64 = 1.15;
 
 fn aspect(value: f32) -> f64 {
     if value.is_finite() && value > 0. {
@@ -80,6 +81,7 @@ pub fn tiled_layout(width: f32, height: f32, aspect_ratios: &[f32], gap: f32) ->
         }];
     }
     let aspects: Vec<_> = aspect_ratios.iter().map(|value| aspect(*value)).collect();
+    let formats = comparable_formats(&aspects);
     let width = f64::from(width);
     let height = f64::from(height);
     let gap = if gap.is_finite() {
@@ -101,15 +103,20 @@ pub fn tiled_layout(width: f32, height: f32, aspect_ratios: &[f32], gap: f32) ->
             .map(|ratio| if transpose { 1. / ratio } else { *ratio })
             .collect();
         for partition in partitions(&ratios) {
-            let uniform = arrange(stage_width, stage_height, &ratios, &partition, gap);
-            let mut candidates = nonuniform_arrangements(
-                stage_width,
-                stage_height,
-                &ratios,
-                &partition,
-                gap,
-                uniform.shortest,
-            );
+            let groups = linked_rows(&partition, &formats);
+            let uniform = arrange(stage_width, stage_height, &ratios, &partition, &groups, gap);
+            let mut candidates = if groups.iter().copied().eq(0..partition.len()) {
+                nonuniform_arrangements(
+                    stage_width,
+                    stage_height,
+                    &ratios,
+                    &partition,
+                    gap,
+                    uniform.shortest,
+                )
+            } else {
+                Vec::new()
+            };
             candidates.push(uniform);
             for mut candidate in candidates {
                 if transpose {
@@ -125,6 +132,51 @@ pub fn tiled_layout(width: f32, height: f32, aspect_ratios: &[f32], gap: f32) ->
         }
     }
     best.map_or_else(Vec::new, |best| best.tiles)
+}
+
+fn comparable_formats(aspects: &[f64]) -> Vec<usize> {
+    let mut order: Vec<_> = (0..aspects.len()).collect();
+    order.sort_by(|left, right| aspects[*left].total_cmp(&aspects[*right]));
+    let mut formats = vec![0; aspects.len()];
+    let mut previous = aspects[order[0]];
+    let mut format = 0;
+    for index in order {
+        let ratio = aspects[index];
+        if ratio > previous * MAX_COMPARABLE_ASPECT_RATIO {
+            format += 1;
+        }
+        formats[index] = format;
+        previous = ratio;
+    }
+    formats
+}
+
+/// Rows that contain comparable streams share a height. Transposed layouts
+/// apply the same rule to column widths.
+fn linked_rows(partition: &[usize], formats: &[usize]) -> Vec<usize> {
+    fn root(parents: &[usize], mut row: usize) -> usize {
+        while parents[row] != row {
+            row = parents[row];
+        }
+        row
+    }
+
+    let mut parents: Vec<_> = (0..partition.len()).collect();
+    let mut first_rows = vec![None; formats.len()];
+    let mut offset = 0;
+    for (row, count) in partition.iter().copied().enumerate() {
+        for &format in &formats[offset..offset + count] {
+            if let Some(first) = first_rows[format] {
+                let first = root(&parents, first);
+                let current = root(&parents, row);
+                parents[current] = first;
+            } else {
+                first_rows[format] = Some(row);
+            }
+        }
+        offset += count;
+    }
+    (0..parents.len()).map(|row| root(&parents, row)).collect()
 }
 
 /// For normal call counts examine every ordered row partition, in both axes.
@@ -184,18 +236,24 @@ fn partitions(aspects: &[f64]) -> Vec<Vec<usize>> {
     result
 }
 
-/// Rows initially fill their width, with one common height within each row.
-/// If their summed heights exceed the stage, shrink all rows uniformly while
-/// preserving fixed gaps. Transposing this gives independent-width columns,
-/// which is particularly effective for a portrait beside landscape streams.
-fn arrange(width: f64, height: f64, aspects: &[f64], partition: &[usize], gap: f64) -> Candidate {
+/// Each group uses the largest height that fits all of its rows, then the
+/// rows shrink together as needed to fit the stage.
+fn arrange(
+    width: f64,
+    height: f64,
+    aspects: &[f64],
+    partition: &[usize],
+    groups: &[usize],
+    gap: f64,
+) -> Candidate {
     let mut offset = 0;
-    let mut heights = Vec::with_capacity(partition.len());
-    for count in partition {
+    let mut caps = vec![f64::INFINITY; partition.len()];
+    for (&count, &group) in partition.iter().zip(groups) {
         let sum: f64 = aspects[offset..offset + count].iter().sum();
-        heights.push((width - gap * (count - 1) as f64) / sum);
+        caps[group] = caps[group].min((width - gap * (count - 1) as f64) / sum);
         offset += count;
     }
+    let mut heights: Vec<_> = groups.iter().map(|&group| caps[group]).collect();
     let available_height = height - gap * (partition.len() - 1) as f64;
     let scale = (available_height / heights.iter().sum::<f64>()).min(1.);
     for row_height in &mut heights {
@@ -403,6 +461,36 @@ mod tests {
     }
 
     #[test]
+    fn resizing_keeps_matching_streams_the_same_size_in_a_mixed_grid() {
+        let ratios = [16. / 9., 9. / 16., 16. / 9., 9. / 16.];
+        for width in (360..=1400).step_by(23).map(|width| width as f32) {
+            for height in [264., 298., 570., 735.] {
+                let tiles = tiled_layout(width, height, &ratios, 8.);
+                assert_geometry(width, height, &ratios, &tiles);
+                for (first, second) in [(0, 2), (1, 3)] {
+                    assert!((tiles[first].width - tiles[second].width).abs() < 0.01);
+                    assert!((tiles[first].height - tiles[second].height).abs() < 0.01);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn similar_formats_stay_comparable_when_the_stage_is_wide_or_tall() {
+        let ratios = [16. / 9., 9. / 16., 16. / 10., 10. / 16.];
+        for (width, height) in [(1050., 298.), (690., 570.), (380., 650.), (1160., 735.)] {
+            let tiles = tiled_layout(width, height, &ratios, 8.);
+            assert_geometry(width, height, &ratios, &tiles);
+            for (first, second) in [(0, 2), (1, 3)] {
+                let a = tiles[first];
+                let b = tiles[second];
+                assert!(a.width.max(b.width) / a.width.min(b.width) < 1.12);
+                assert!(a.height.max(b.height) / a.height.min(b.height) < 1.12);
+            }
+        }
+    }
+
+    #[test]
     fn mixed_portrait_and_landscapes_use_actual_pixels_instead_of_fixed_cells() {
         let ratios = [9. / 16., 16. / 9., 16. / 9.];
         let tiles = tiled_layout(1200., 800., &ratios, 12.);
@@ -425,6 +513,7 @@ mod tests {
                 .map(|value| aspect(*value))
                 .collect::<Vec<_>>(),
             &[1, 1],
+            &[0, 1],
             12.,
         );
         let area: f64 = tiles
@@ -451,7 +540,7 @@ mod tests {
         let ratios = [16. / 9., 9. / 16., 4. / 3., 1., 16. / 9., 9. / 16.];
         let aspects: Vec<_> = ratios.iter().map(|value| aspect(*value)).collect();
         let partition = [2, 2, 2];
-        let uniform = arrange(1600., 1000., &aspects, &partition, 12.);
+        let uniform = arrange(1600., 1000., &aspects, &partition, &[0, 1, 2], 12.);
         assert!(uniform.shortest > MIN_SHORT_EDGE);
         for candidate in
             nonuniform_arrangements(1600., 1000., &aspects, &partition, 12., uniform.shortest)
