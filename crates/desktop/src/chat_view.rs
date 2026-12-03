@@ -886,9 +886,20 @@ impl Fluxer {
         }
         let has_guild_members =
             channel.is_some_and(|channel| channel.guild_id.is_some() && !channel.kind.is_thread());
-        let voice_channel = channel
-            .filter(|channel| channel.kind.is_voice())
-            .map(|channel| channel.id);
+        let voice_channel = channel.filter(|channel| channel.kind.is_voice());
+        let voice_roster =
+            voice_channel.and_then(|channel| self.voice_header_participants(channel.id, cx));
+        let narrow = window.viewport_size().width < px(550.);
+        let join_voice = voice_channel
+            .zip(self.state.current_user.as_ref())
+            .filter(|(channel, user)| {
+                self.state.voice.channel_id != Some(channel.id)
+                    && self
+                        .state
+                        .permissions_for(channel.id, user.id)
+                        .contains(fluxer_core::Permissions::CONNECT)
+            })
+            .map(|(channel, _)| (channel.id, channel.guild_id));
         let title = channel
             .map(|c| {
                 let name = self.display_channel_name(c);
@@ -1075,35 +1086,51 @@ impl Fluxer {
                     })
                     .min_h(px(if self.pane == Pane::Call { 38. } else { 44. }))
                     .flex_shrink_0()
-                    .px(px(if window.viewport_size().width < px(550.) {
-                        7.
-                    } else {
-                        19.
-                    }))
+                    .px(px(if narrow { 7. } else { 19. }))
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .justify_between()
                     .border_b_1()
                     .border_color(theme_color(BORDER))
-                    .when(window.viewport_size().width < px(550.), |view| {
-                        view.child(
-                            icon_button("open-navigation", Icon::More, "Open conversations")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.navigation_previous = window.focused(cx);
-                                    this.navigation_open = true;
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .child(div().font_weight(FontWeight::SEMIBOLD).min_w_0().child(
-                        crate::emoji_sprites::unicode_text(
-                            &title,
-                            15.,
-                            window.scale_factor() > 1.,
-                            cx,
-                        ),
-                    ))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .max_w_full()
+                            .flex()
+                            .items_start()
+                            .gap_1()
+                            .when(
+                                self.pane == Pane::Chat && !self.navigation_visible(window),
+                                |view| view.child(self.navigation_toggle(window, cx)),
+                            )
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap_x_2()
+                                    .gap_y_1()
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .max_w_full()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .when(narrow, |title| {
+                                                title.min_h(px(28.)).flex().items_center()
+                                            })
+                                            .when(voice_roster.is_some(), |title| title.truncate())
+                                            .child(crate::emoji_sprites::unicode_text(
+                                                &title,
+                                                15.,
+                                                window.scale_factor() > 1.,
+                                                cx,
+                                            )),
+                                    )
+                                    .when_some(voice_roster, |view, roster| view.child(roster)),
+                            ),
+                    )
                     .when_some(
                         self.state
                             .selected_channel
@@ -1134,7 +1161,7 @@ impl Fluxer {
                             .when(window.viewport_size().width < px(1100.), |view| {
                                 view.w_full()
                             })
-                            .when(window.viewport_size().width < px(550.), |view| {
+                            .when(narrow, |view| {
                                 view.child(
                                     icon_button(
                                         "search-narrow",
@@ -1247,49 +1274,68 @@ impl Fluxer {
                                     }),
                                 ))
                             })
+                            .when_some(join_voice, |view, (channel_id, guild_id)| {
+                                view.child(
+                                    icon_button("join-voice", Icon::Phone, "Join voice").on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.command(
+                                                Command::JoinVoice {
+                                                    guild_id,
+                                                    channel_id,
+                                                },
+                                                cx,
+                                            );
+                                        }),
+                                    ),
+                                )
+                            })
                             .when(has_guild_members || group_add.is_some(), |view| {
-                                view.child(quiet_button("members-toggle", "Members").on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.members_open = !this.members_open;
-                                        this.members_request_generation =
-                                            this.members_request_generation.wrapping_add(1);
-                                        this.members_start = 0;
-                                        this.members_identity = if this.members_open {
-                                            this.state
-                                                .selected_channel
-                                                .and_then(|id| this.state.channels.get(&id))
-                                                .and_then(|channel| {
-                                                    channel.guild_id.and_then(|guild| {
+                                view.child(
+                                    icon_button("members-toggle", Icon::Users, "Members")
+                                        .when(self.members_open, |button| {
+                                            button.bg(theme_color(SELECTED))
+                                        })
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.members_open = !this.members_open;
+                                            this.members_request_generation =
+                                                this.members_request_generation.wrapping_add(1);
+                                            this.members_start = 0;
+                                            this.members_identity = if this.members_open {
+                                                this.state
+                                                    .selected_channel
+                                                    .and_then(|id| this.state.channels.get(&id))
+                                                    .and_then(|channel| {
+                                                        channel.guild_id.and_then(|guild| {
                                                         this.state.guilds.get(&guild).map(|guild| {
                                                             fluxer_core::member_list_identity(
                                                                 guild, channel,
                                                             )
                                                         })
                                                     })
-                                                })
-                                        } else {
-                                            None
-                                        };
-                                        this.members_scroll = UniformListScrollHandle::new();
-                                        if has_guild_members {
-                                            this.command(
-                                                Command::SetMemberList {
-                                                    channel_id: if this.members_open {
-                                                        this.state.selected_channel
-                                                    } else {
-                                                        None
+                                                    })
+                                            } else {
+                                                None
+                                            };
+                                            this.members_scroll = UniformListScrollHandle::new();
+                                            if has_guild_members {
+                                                this.command(
+                                                    Command::SetMemberList {
+                                                        channel_id: if this.members_open {
+                                                            this.state.selected_channel
+                                                        } else {
+                                                            None
+                                                        },
+                                                        start: 0,
                                                     },
-                                                    start: 0,
-                                                },
-                                                cx,
-                                            );
-                                        }
-                                        cx.notify();
-                                    }),
-                                ))
+                                                    cx,
+                                                );
+                                            }
+                                            cx.notify();
+                                        })),
+                                )
                             })
                             .child(self.inbox_button(cx))
-                            .when(window.viewport_size().width >= px(550.), |view| {
+                            .when(!narrow, |view| {
                                 view.child(
                                     icon_button("search", Icon::Search, "Search messages · Ctrl+F")
                                         .on_click(cx.listener(|this, _, window, cx| {
@@ -1335,11 +1381,10 @@ impl Fluxer {
                 },
             )
             .when_some(
-                voice_channel
-                    .or(private_call
-                        .filter(|channel| self.state.voice.channel_id == Some(*channel)))
-                    .filter(|_| self.pane != Pane::Call),
-                |view, channel| view.child(self.voice_participant_pane(channel, cx)),
+                private_call.filter(|channel| {
+                    self.state.voice.channel_id == Some(*channel) && self.pane != Pane::Call
+                }),
+                |view, channel| view.child(self.private_call_participant_pane(channel, cx)),
             )
             .when(
                 self.pane != Pane::Call && self.camera_strip_visible(),
@@ -1435,17 +1480,6 @@ impl Fluxer {
                     )
                 },
             )
-            .when(voice_channel.is_some(), |view| {
-                view.child(
-                    div()
-                        .px_5()
-                        .pt_3()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme_color(MUTED))
-                        .child("CHANNEL CHAT"),
-                )
-            })
             .child(self.history_banner(cx))
             .child(
                 div()

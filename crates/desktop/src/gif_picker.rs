@@ -69,7 +69,7 @@ impl Fluxer {
     pub(super) fn gif_picker_visible(&self) -> bool {
         self.gif_picker.open
             && self.gif_picker_available()
-            && (self.pane == Pane::Chat || (self.pane == Pane::Call && self.viewer.chat_open))
+            && (self.pane == Pane::Chat || (self.pane == Pane::Call && self.viewer.chat_visible()))
     }
 
     pub(super) fn gif_picker_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {

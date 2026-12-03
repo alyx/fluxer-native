@@ -39,6 +39,12 @@ pub struct StreamFrame<T> {
     pub image: T,
 }
 
+#[derive(Default)]
+pub(super) struct ExpandedViewer {
+    pub navigation_open: bool,
+    chat_open: bool,
+}
+
 pub struct Viewer<T> {
     pub desired: BTreeSet<String>,
     pub focused: Option<String>,
@@ -47,9 +53,11 @@ pub struct Viewer<T> {
     pub errors: BTreeMap<String, String>,
     stopped_generations: BTreeMap<String, u64>,
     latest_generations: BTreeMap<String, u64>,
-    pub chat_open: bool,
-    pub expanded: bool,
+    chat_open: bool,
+    pub(super) expanded: Option<ExpandedViewer>,
     pub layout: StreamLayout,
+    pub filmstrip_collapsed: bool,
+    pub filmstrip_height: Option<f32>,
 }
 impl<T> Default for Viewer<T> {
     fn default() -> Self {
@@ -62,12 +70,46 @@ impl<T> Default for Viewer<T> {
             stopped_generations: BTreeMap::new(),
             latest_generations: BTreeMap::new(),
             chat_open: true,
-            expanded: false,
+            expanded: None,
             layout: StreamLayout::Tiled,
+            filmstrip_collapsed: false,
+            filmstrip_height: None,
         }
     }
 }
 impl<T> Viewer<T> {
+    pub fn chat_visible(&self) -> bool {
+        self.expanded
+            .as_ref()
+            .map_or(self.chat_open, |view| view.chat_open)
+    }
+
+    pub fn toggle_chat(&mut self) {
+        let chat = self
+            .expanded
+            .as_mut()
+            .map_or(&mut self.chat_open, |view| &mut view.chat_open);
+        *chat = !*chat;
+    }
+
+    pub fn toggle_expanded(&mut self) {
+        self.expanded = self.expanded.is_none().then(ExpandedViewer::default);
+    }
+
+    pub fn toggle_stage(&mut self, identity: &str) {
+        if self.layout == StreamLayout::MainStage && self.focused.as_deref() == Some(identity) {
+            self.layout = StreamLayout::Tiled;
+            if !self.desired.contains(identity)
+                && let Some(next) = self.desired.iter().next()
+            {
+                self.focused = Some(next.clone());
+            }
+        } else if self.desired.contains(identity) {
+            self.focused = Some(identity.to_owned());
+            self.layout = StreamLayout::MainStage;
+        }
+    }
+
     pub fn watch(&mut self, identity: String) {
         self.desired.insert(identity.clone());
         self.ended.remove(&identity);
@@ -156,6 +198,51 @@ impl<T> Viewer<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expanding_stream_restores_the_previous_chat_visibility() {
+        for chat_was_open in [true, false] {
+            let mut viewer = Viewer::<()>::default();
+            if !chat_was_open {
+                viewer.toggle_chat();
+            }
+
+            viewer.toggle_expanded();
+            assert!(!viewer.chat_visible());
+            assert!(!viewer.expanded.as_ref().unwrap().navigation_open);
+            viewer.toggle_chat();
+            assert!(viewer.chat_visible());
+
+            viewer.toggle_expanded();
+            assert_eq!(viewer.chat_visible(), chat_was_open);
+        }
+    }
+
+    #[test]
+    fn stream_clicks_switch_stage_and_grid_without_changing_watches() {
+        let mut viewer = Viewer::<()>::default();
+        viewer.watch("alice".into());
+        viewer.watch("bob".into());
+
+        viewer.toggle_stage("alice");
+        assert_eq!(viewer.layout, StreamLayout::MainStage);
+        assert_eq!(viewer.focused.as_deref(), Some("alice"));
+        viewer.toggle_stage("bob");
+        assert_eq!(viewer.layout, StreamLayout::MainStage);
+        assert_eq!(viewer.focused.as_deref(), Some("bob"));
+        viewer.toggle_stage("bob");
+        assert_eq!(viewer.layout, StreamLayout::Tiled);
+        assert_eq!(
+            viewer.desired,
+            BTreeSet::from(["alice".into(), "bob".into()])
+        );
+
+        viewer.toggle_stage("bob");
+        viewer.unavailable("bob");
+        viewer.toggle_stage("bob");
+        assert_eq!(viewer.layout, StreamLayout::Tiled);
+        assert_eq!(viewer.focused.as_deref(), Some("alice"));
+    }
 
     #[test]
     fn viewer_fullscreen_restores_after_leaving_even_if_entry_is_pending() {

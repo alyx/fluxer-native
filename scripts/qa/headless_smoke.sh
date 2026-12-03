@@ -245,10 +245,43 @@ case "$scenario" in
         screenshot video-returned
         ;;
     stream)
-        click 1020 62
+        click 445 350
         screenshot main-stage
-        click 450 605
+        click 577 557
+        wtype -s 100 -k Up -s 100 -k Up
+        screenshot thumbnails-resized
+        click 908 539
+        screenshot thumbnails-hidden
+        click 908 643
+        screenshot thumbnails-restored
+        click 300 605
         screenshot second-participant
+        click 580 320
+        screenshot tiled-again
+        click 1148 60
+        screenshot panels-expanded
+        click 35 60
+        screenshot expanded-with-sidebar
+        click 1148 60
+        screenshot panels-restored
+        click 1116 60
+        screenshot chat-collapsed
+        click 200 60
+        screenshot both-panels-collapsed
+        click 35 60
+        click 1148 60
+        click 1116 60
+        screenshot expanded-with-chat
+        click 1148 60
+        screenshot restored-with-chat-collapsed
+        click 1212 60
+        screenshot back-to-channel
+        click 200 60
+        screenshot channel-sidebar-collapsed
+        click 42 60
+        screenshot channel-sidebar-restored
+        click 168 60
+        screenshot sidebar-search-open
         ;;
     fullscreen)
         fullscreen_requests() {
@@ -256,15 +289,15 @@ case "$scenario" in
             count="$(rg -c "xdg_toplevel#[0-9]+\\.$1\\(" "$artifacts/app.log" || true)"
             [[ "${count:-0}" -eq "$2" ]]
         }
-        click 1148 62
+        click 1180 62
         wait_for fullscreen_requests set_fullscreen 1
         screenshot viewer-fullscreen
-        click 1190 52
+        click 1222 52
         wait_for fullscreen_requests unset_fullscreen 1
         screenshot back-to-chat-restored
         click 292 100
         screenshot returned-to-viewer
-        click 1148 62
+        click 1180 62
         wait_for fullscreen_requests set_fullscreen 2
         screenshot viewer-fullscreen-again
         click 1254 52

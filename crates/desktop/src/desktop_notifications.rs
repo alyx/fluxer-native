@@ -470,7 +470,8 @@ impl Fluxer {
         let streaming = self.streaming();
         let context = NotificationContext {
             focused: self.native_notifications.focused
-                && (self.pane == Pane::Chat || (self.pane == Pane::Call && self.viewer.chat_open)),
+                && (self.pane == Pane::Chat
+                    || (self.pane == Pane::Call && self.viewer.chat_visible())),
             modal: self.quick_switcher.open
                 || self.profile_ui.is_open(cx)
                 || self.message_actions.is_blocking()

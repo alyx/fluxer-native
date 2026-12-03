@@ -441,6 +441,7 @@ struct Fluxer {
     collapsed_community: Option<Snowflake>,
     community_scroll: ScrollHandle,
     collapsed_categories: BTreeSet<Snowflake>,
+    navigation_collapsed: bool,
     navigation_open: bool,
     navigation_previous: Option<FocusHandle>,
     community_ui: community_view::CommunityUi,
@@ -647,6 +648,7 @@ impl Fluxer {
             collapsed_community: None,
             community_scroll: ScrollHandle::new(),
             collapsed_categories: BTreeSet::new(),
+            navigation_collapsed: false,
             navigation_open: false,
             navigation_previous: None,
             community_ui: community_view::CommunityUi::new(cx),
@@ -2406,7 +2408,7 @@ impl Fluxer {
     }
 
     fn send_from_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !(self.pane == Pane::Chat || (self.pane == Pane::Call && self.viewer.chat_open))
+        if !(self.pane == Pane::Chat || (self.pane == Pane::Call && self.viewer.chat_visible()))
             || self.session_restoring
             || self.state.current_user.is_none()
             || self.community_ui.dialog.is_some()
@@ -2844,6 +2846,55 @@ impl Fluxer {
         self.clear_viewer(cx);
     }
 
+    fn navigation_visible(&self, window: &Window) -> bool {
+        if self.pane == Pane::Settings {
+            return false;
+        }
+        if self.pane == Pane::Call
+            && let Some(expanded) = &self.viewer.expanded
+        {
+            return expanded.navigation_open;
+        }
+        if window.viewport_size().width < px(550.) {
+            self.navigation_open
+        } else {
+            !self.navigation_collapsed
+        }
+    }
+
+    fn navigation_toggle(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+        controls::icon_button(
+            "toggle-channel-sidebar",
+            controls::Icon::Sidebar,
+            if self.navigation_visible(window) {
+                "Hide channel sidebar"
+            } else {
+                "Show channel sidebar"
+            },
+        )
+        .on_click(cx.listener(|this, _, window, cx| {
+            let open = !this.navigation_visible(window);
+            let narrow = window.viewport_size().width < px(550.);
+            if this.pane == Pane::Call
+                && let Some(expanded) = &mut this.viewer.expanded
+            {
+                expanded.navigation_open = open;
+            } else if narrow {
+                this.navigation_open = open;
+            } else {
+                this.navigation_collapsed = !open;
+            }
+            if narrow {
+                if open {
+                    this.navigation_previous = window.focused(cx);
+                } else if let Some(previous) = this.navigation_previous.take() {
+                    previous.focus(window);
+                }
+            }
+            cx.notify();
+        }))
+    }
+
     fn channels(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let channels = channel_sidebar::guild_channel_rows(
             self.state
@@ -2889,23 +2940,18 @@ impl Fluxer {
             .child(
                 div()
                     .h(px(44.))
-                    .px_3()
+                    .px_2()
+                    .when(window.viewport_size().width < px(550.), |view| view.pr_6())
                     .flex_shrink_0()
                     .flex()
                     .items_center()
+                    .gap_1()
                     .border_b_1()
                     .border_color(theme_color(BORDER))
-                    .when(window.viewport_size().width < px(550.), |view| view.child(
-                        controls::icon_button("close-navigation", controls::Icon::Back, "Close conversations")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.navigation_open = false;
-                                if let Some(previous) = this.navigation_previous.take() { previous.focus(window); }
-                                cx.notify();
-                            }))
-                    ))
                     .child(div().flex_1().text_size(px(23.)).font_weight(FontWeight::BOLD).child("Fluxer"))
                     .child(controls::icon_button("sidebar-search", controls::Icon::Search, "Search conversations")
                         .on_click(cx.listener(|this, _, window, cx| this.open_quick_switcher(window, cx))))
+                    .child(self.navigation_toggle(window, cx))
             )
             .when(
                 self.channel_form
@@ -3211,7 +3257,7 @@ impl Fluxer {
                         let unread = self.state.is_unread(id) && !notifications_muted;
                         let label = format!("{}  {}", if voice { "◉" } else { "#" }, self.display_channel_name(channel));
                         let roster = if voice {
-                            self.voice_sidebar_participants(id)
+                            self.grouped_voice_participants(id)
                         } else {
                             Vec::new()
                         };
@@ -3743,18 +3789,17 @@ impl Render for Fluxer {
                 Pane::Screens => self.screens(cx),
             };
             let narrow = window.viewport_size().width < px(550.);
-            let show_sidebar = self.pane != Pane::Settings
-                && !(self.pane == Pane::Call && (self.viewer.expanded || window.is_fullscreen()))
-                && if narrow { self.navigation_open } else { true };
-            let chat_needs_navigation = self.pane == Pane::Chat
+            let show_sidebar = self.navigation_visible(window);
+            let chat_has_navigation = self.pane == Pane::Chat
+                && !(self.search_ui.open.is_some() && window.viewport_size().width < px(900.))
                 && self
                     .state
                     .selected_channel
                     .and_then(|id| self.state.channels.get(&id))
-                    .is_none_or(|channel| {
+                    .is_some_and(|channel| {
                         self.state.mature_content_gate(channel)
-                            != fluxer_core::MatureContentGate::None
-                            || matches!(channel.kind, ChannelType::Forum | ChannelType::Media)
+                            == fluxer_core::MatureContentGate::None
+                            && !matches!(channel.kind, ChannelType::Forum | ChannelType::Media)
                     });
             div()
                 .flex()
@@ -3770,22 +3815,17 @@ impl Render for Fluxer {
                             .flex()
                             .flex_col()
                             .when(
-                                narrow
+                                !show_sidebar
                                     && self.pane != Pane::Settings
-                                    && (self.pane != Pane::Chat || chat_needs_navigation),
+                                    && !viewer_open
+                                    && !chat_has_navigation,
                                 |view| {
                                     view.child(
-                                        controls::quiet_button(
-                                            "open-navigation-secondary",
-                                            "‹ Conversations",
-                                        )
-                                        .on_click(
-                                            cx.listener(|this, _, window, cx| {
-                                                this.navigation_previous = window.focused(cx);
-                                                this.navigation_open = true;
-                                                cx.notify();
-                                            }),
-                                        ),
+                                        div()
+                                            .px_2()
+                                            .py_1()
+                                            .flex_shrink_0()
+                                            .child(self.navigation_toggle(window, cx)),
                                     )
                                 },
                             )
@@ -3904,8 +3944,7 @@ impl Render for Fluxer {
                         cx.stop_propagation();
                         return;
                     }
-                    if this.pane == Pane::Call && this.viewer.expanded {
-                        this.viewer.expanded = false;
+                    if this.pane == Pane::Call && this.viewer.expanded.take().is_some() {
                         cx.notify();
                         cx.stop_propagation();
                         return;

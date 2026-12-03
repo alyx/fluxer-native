@@ -1,6 +1,66 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::*;
-use crate::controls::{Icon, icon, icon_button, quiet_button, slider, toggle};
+use crate::controls::{Icon, icon, icon_button, quiet_button, slider, toggle, tooltip};
+
+pub(super) fn voice_activity(camera: bool, sharing: bool) -> &'static str {
+    match (camera, sharing) {
+        (true, true) => "Camera and screen sharing",
+        (true, false) => "Camera on",
+        (false, true) => "Sharing screen",
+        (false, false) => "Voice only",
+    }
+}
+
+pub(super) fn voice_header_roster<T>(
+    participants: impl IntoIterator<Item = T>,
+    has_video: impl FnMut(&T) -> bool,
+    mut avatar: impl FnMut(T) -> Stateful<Div>,
+) -> Option<Div> {
+    const VISIBLE_PER_GROUP: usize = 3;
+
+    let (with_video, audio_only): (Vec<_>, Vec<_>) = participants.into_iter().partition(has_video);
+    if with_video.is_empty() && audio_only.is_empty() {
+        return None;
+    }
+    let groups = [
+        (Icon::Mic, "Voice only", audio_only),
+        (Icon::ScreenShare, "Camera or screen sharing", with_video),
+    ];
+    let mut roster = div().flex().flex_shrink_0().items_center().gap_2();
+    for (kind, label, participants) in groups {
+        if participants.is_empty() {
+            continue;
+        }
+        let hidden = participants.len().saturating_sub(VISIBLE_PER_GROUP);
+        roster = roster.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(
+                    div()
+                        .id(label)
+                        .tooltip(tooltip(label))
+                        .child(icon(kind, 12.)),
+                )
+                .children(
+                    participants
+                        .into_iter()
+                        .take(VISIBLE_PER_GROUP)
+                        .map(&mut avatar),
+                )
+                .when(hidden > 0, |group| {
+                    group.child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(theme_color(MUTED))
+                            .child(format!("+{hidden}")),
+                    )
+                }),
+        );
+    }
+    Some(roster)
+}
 
 impl Fluxer {
     pub(super) fn voice_bar(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -353,7 +413,7 @@ impl Fluxer {
                 .is_some_and(|identity| self.active_speakers.contains(identity))
     }
 
-    pub(super) fn voice_sidebar_participants(
+    pub(super) fn grouped_voice_participants(
         &self,
         channel: Snowflake,
     ) -> Vec<(VoiceParticipant, bool)> {
@@ -382,7 +442,57 @@ impl Fluxer {
         grouped
     }
 
-    pub(super) fn voice_participant_pane(
+    pub(super) fn voice_header_participants(
+        &self,
+        channel: Snowflake,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let guild = self
+            .state
+            .channels
+            .get(&channel)
+            .and_then(|channel| channel.guild_id);
+        voice_header_roster(
+            self.grouped_voice_participants(channel),
+            |(participant, _)| participant.self_video || participant.self_stream,
+            |(participant, speaking)| {
+                let name = self.streaming().name(&participant.display_name);
+                let status = voice_activity(participant.self_video, participant.self_stream);
+                let id = participant.user_id;
+                let target = self.voice_context_target(
+                    Some(channel),
+                    Some(id),
+                    participant
+                        .livekit_identity
+                        .clone()
+                        .filter(|_| participant.connection_count == 1),
+                );
+                let avatar = div()
+                    .id(("header-voice-avatar", id.0))
+                    .size(px(20.))
+                    .tooltip(tooltip(format!("{name} · {status}")))
+                    .child(crate::avatar_images::voice_avatar(
+                        &participant,
+                        guild,
+                        self.media_endpoint.as_deref(),
+                        speaking,
+                        20.,
+                    ))
+                    .when_some(target, |view, target| {
+                        crate::context_actions::trigger(view, target, cx)
+                    });
+                self.profile_trigger(
+                    avatar,
+                    self.profile_user(id, &participant.display_name),
+                    guild,
+                    false,
+                    cx,
+                )
+            },
+        )
+    }
+
+    pub(super) fn private_call_participant_pane(
         &self,
         channel: Snowflake,
         cx: &mut Context<Self>,

@@ -6,7 +6,6 @@ use crate::context_menu::{
 };
 use crate::controls::Icon;
 use crate::navigation_actions::NavigationPage;
-use crate::stream_layout::StreamLayout;
 use std::{cell::Cell, rc::Rc};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -609,8 +608,6 @@ impl Fluxer {
                         volume("stream-gain", "Stream volume", audio.gain),
                         action("stream-reset", "Reset volume to 100%", Icon::Refresh),
                         Item::Separator,
-                        action("stream-stage", "Put on main stage", Icon::Expand),
-                        action("stream-tiles", "Tile all streams", Icon::ScreenShare),
                         action(
                             "fullscreen",
                             if window.is_fullscreen() {
@@ -622,7 +619,7 @@ impl Fluxer {
                         ),
                         action(
                             "stream-chat",
-                            if self.viewer.chat_open {
+                            if self.viewer.chat_visible() {
                                 "Hide chat"
                             } else {
                                 "Show chat"
@@ -719,14 +716,14 @@ impl Fluxer {
                         ),
                     ]);
                 }
-                if self.sharing {
-                    items.push(action("stop-share", "Stop sharing", Icon::Stop));
-                }
                 items.extend([
                     action("voice-settings", "Voice settings", Icon::Settings),
                     Item::Separator,
-                    action("disconnect", "Disconnect", Icon::PhoneOff),
                 ]);
+                if self.sharing {
+                    items.push(action("stop-share", "Stop sharing", Icon::ScreenShareOff));
+                }
+                items.push(action("disconnect", "Disconnect", Icon::PhoneOff));
             }
             Target::Channel(id) => {
                 if let Some(channel) = self.state.channels.get(id) {
@@ -1149,14 +1146,8 @@ impl Fluxer {
             (Target::Stream(identity), "stream-stop") => {
                 self.watch_stream(identity.clone(), false, cx)
             }
-            (Target::Stream(identity), "stream-stage") => {
-                self.viewer.focused = Some(identity.clone());
-                self.viewer.layout = StreamLayout::MainStage;
-                self.pane = Pane::Call;
-            }
-            (Target::Stream(_), "stream-tiles") => self.viewer.layout = StreamLayout::Tiled,
             (Target::Stream(_), "fullscreen") => self.toggle_viewer_fullscreen(window),
-            (Target::Stream(_), "stream-chat") => self.viewer.chat_open = !self.viewer.chat_open,
+            (Target::Stream(_), "stream-chat") => self.viewer.toggle_chat(),
             (Target::Member { guild, user }, action) if action.starts_with("timeout-") => {
                 let duration = match action.strip_prefix("timeout-").unwrap_or("") {
                     "clear" => Some(None),

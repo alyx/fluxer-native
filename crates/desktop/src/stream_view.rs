@@ -1,7 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::*;
-use crate::controls::{Icon, icon_button, quiet_button, slider};
+use crate::audio_view::{voice_activity, voice_header_roster};
+use crate::controls::{Icon, icon_button, quiet_button, slider, tooltip};
 use crate::{stream_grid::StreamGrid, stream_layout::StreamLayout};
+use std::cell::Cell;
+
+const MIN_FILMSTRIP_HEIGHT: f32 = 76.;
+
+#[derive(Default)]
+struct FilmstripResize(Cell<Pixels>);
+
+impl Render for FilmstripResize {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_0()
+    }
+}
 
 impl Fluxer {
     pub(super) fn toggle_viewer_fullscreen(&mut self, window: &Window) {
@@ -206,11 +219,8 @@ impl Fluxer {
             .cursor_pointer()
             .focusable()
             .tab_stop(true)
-            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                this.viewer.focused = Some(focus_identity.clone());
-                if event.click_count() > 1 {
-                    this.viewer.layout = StreamLayout::MainStage;
-                }
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.viewer.toggle_stage(&focus_identity);
                 cx.notify();
             }))
             .when_some(frame, |tile, frame| {
@@ -353,6 +363,197 @@ impl Fluxer {
             .into_any_element()
     }
 
+    fn stream_header_participants(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let channel = self.state.voice.channel_id;
+        if let Some(roster) =
+            channel.and_then(|channel| self.voice_header_participants(channel, cx))
+        {
+            return Some(roster);
+        }
+        let guild = channel
+            .and_then(|id| self.state.channels.get(&id))
+            .and_then(|channel| channel.guild_id);
+        voice_header_roster(
+            self.participants.iter(),
+            |(identity, _)| {
+                self.available_streams.contains(identity.as_str())
+                    || self.available_cameras.contains(identity.as_str())
+            },
+            |(identity, (name, _))| {
+                let display_name = self.streaming().name(name);
+                let status = voice_activity(
+                    self.available_cameras.contains(identity),
+                    self.available_streams.contains(identity),
+                );
+                let user = self.cached_stream_user(identity);
+                let speaking = self.active_speakers.contains(identity);
+                let avatar = user.map_or_else(
+                    || voice_avatar(&display_name, Snowflake::default(), speaking, 20.),
+                    |user| {
+                        crate::avatar_images::member_avatar(
+                            &self.state,
+                            user,
+                            guild,
+                            &display_name,
+                            self.media_endpoint.as_deref(),
+                            speaking,
+                            20.,
+                        )
+                    },
+                );
+                let target = self.voice_context_target(channel, user, Some(identity.clone()));
+                div()
+                    .id(SharedString::from(format!(
+                        "stream-header-avatar-{identity}"
+                    )))
+                    .size(px(20.))
+                    .tooltip(tooltip(format!("{display_name} · {status}")))
+                    .child(avatar)
+                    .when_some(target, |view, target| {
+                        crate::context_actions::trigger(view, target, cx)
+                    })
+                    .when_some(user, |view, id| {
+                        self.profile_trigger(view, self.profile_user(id, name), guild, false, cx)
+                    })
+            },
+        )
+    }
+
+    fn stream_filmstrip(
+        &self,
+        streams: Vec<String>,
+        height: f32,
+        max_height: f32,
+        toggle_inset: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let handle = div()
+            .id("resize-stream-thumbnails")
+            .h(px(10.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor(CursorStyle::ResizeRow)
+            .focusable()
+            .tab_stop(true)
+            .hover(|view| view.bg(theme_color(HOVER)))
+            .focus(|view| view.bg(theme_color(SELECTED)))
+            .tooltip(tooltip("Resize stream thumbnails"))
+            .child(
+                div()
+                    .w(px(35.))
+                    .h(px(3.))
+                    .rounded_full()
+                    .bg(theme_color(MUTED)),
+            )
+            .on_drag(FilmstripResize::default(), |drag, offset, _, cx| {
+                drag.0.set(offset.y);
+                cx.new(|_| FilmstripResize::default())
+            })
+            .on_drag_move::<FilmstripResize>(cx.listener(
+                move |this, event: &DragMoveEvent<FilmstripResize>, _, cx| {
+                    let delta =
+                        event.bounds.top() + event.drag(cx).0.get() - event.event.position.y;
+                    this.viewer.filmstrip_height =
+                        Some((height + f32::from(delta)).clamp(MIN_FILMSTRIP_HEIGHT, max_height));
+                    cx.notify();
+                    cx.stop_propagation();
+                },
+            ))
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                let size = match event.keystroke.key.as_str() {
+                    "up" => height + 16.,
+                    "down" => height - 16.,
+                    "home" => MIN_FILMSTRIP_HEIGHT,
+                    "end" => max_height,
+                    _ => return,
+                };
+                this.viewer.filmstrip_height = Some(size.clamp(MIN_FILMSTRIP_HEIGHT, max_height));
+                cx.notify();
+                cx.stop_propagation();
+            }));
+        let width = ((height - 38.) * (16. / 9.)).max(104.);
+        div()
+            .id("stream-filmstrip")
+            .h(px(height))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .pr(px(toggle_inset + 32.))
+            .bg(theme_color(PANEL))
+            .child(handle)
+            .child(
+                div()
+                    .id("stream-thumbnails")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_x_scroll()
+                    .flex()
+                    .gap_2()
+                    .px_3()
+                    .pb_2()
+                    .children(streams.into_iter().map(|identity| {
+                        let name = self.stream_name(&identity);
+                        let frame = self.viewer.frames.get(&identity);
+                        let watching = self.viewer.desired.contains(&identity);
+                        let thumbnail = div()
+                            .flex_1()
+                            .min_h_0()
+                            .bg(rgb(0x14181b))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(if let Some(frame) = frame {
+                                img(frame.image.clone())
+                                    .size_full()
+                                    .object_fit(ObjectFit::Contain)
+                                    .into_any_element()
+                            } else {
+                                muted(if watching {
+                                    "Loading…"
+                                } else {
+                                    "Watch stream"
+                                })
+                                .into_any_element()
+                            });
+                        let target = crate::context_actions::Target::Stream(identity.clone());
+                        div()
+                            .id(SharedString::from(format!("stream-thumbnail-{identity}")))
+                            .map(|tile| crate::context_actions::trigger(tile, target, cx))
+                            .w(px(width))
+                            .h_full()
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_col()
+                            .rounded_md()
+                            .overflow_hidden()
+                            .border_2()
+                            .border_color(theme_color(BORDER))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if this.viewer.desired.contains(&identity) {
+                                    this.viewer.toggle_stage(&identity);
+                                    cx.notify();
+                                } else {
+                                    this.watch_stream(identity.clone(), true, cx);
+                                    this.viewer.layout = StreamLayout::MainStage;
+                                }
+                            }))
+                            .child(thumbnail)
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .px_2()
+                                    .py_1()
+                                    .text_size(px(11.))
+                                    .truncate()
+                                    .child(name),
+                            )
+                    })),
+            )
+    }
+
     pub(super) fn call_view(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(identity) = self.viewer.focused.clone() else {
             return self.chat(window, cx);
@@ -366,51 +567,17 @@ impl Fluxer {
             .get(&identity)
             .copied()
             .unwrap_or_default();
-        let narrow = window.viewport_size().width
-            < px(if self.viewer.expanded || window.is_fullscreen() {
-                1000.
-            } else {
-                1260.
-            });
+        let navigation_visible = self.navigation_visible(window);
+        let chat_visible = self.viewer.chat_visible();
+        let expanded = self.viewer.expanded.is_some();
+        let narrow =
+            window.viewport_size().width < px(if navigation_visible { 1260. } else { 1000. });
         let short = window.viewport_size().height < px(700.);
-        let mut streams = self.available_streams.clone();
-        streams.extend(self.viewer.desired.iter().cloned());
-        let voice_guild = self
-            .state
-            .voice
-            .channel_id
-            .and_then(|id| self.state.channels.get(&id))
-            .and_then(|channel| channel.guild_id);
-        let members: Vec<_> = if let Some(channel) = self.state.voice.channel_id {
-            self.state
-                .voice_participants(channel)
-                .into_iter()
-                .map(|participant| {
-                    let speaking = self.participant_speaking(&participant, channel);
-                    (
-                        self.streaming()
-                            .name(&participant.display_name)
-                            .into_owned(),
-                        Some(participant.user_id),
-                        speaking,
-                        participant.livekit_identity,
-                    )
-                })
-                .collect()
-        } else {
-            self.participants
-                .iter()
-                .map(|(identity, (name, _))| {
-                    (
-                        self.streaming().name(name).into_owned(),
-                        self.cached_stream_user(identity),
-                        self.active_speakers.contains(identity),
-                        Some(identity.clone()),
-                    )
-                })
-                .collect()
-        };
+        let viewport = window.viewport_size();
+        let mut header_roster = self.stream_header_participants(cx);
+        let stack_roster = viewport.width < px(if navigation_visible { 1000. } else { 780. });
         let retry_identity = identity.clone();
+        let stage_identity = identity.clone();
         let mute_identity = identity.clone();
         let gain_identity = identity.clone();
         let stage = if self.viewer.layout == StreamLayout::Tiled && !self.viewer.desired.is_empty()
@@ -432,6 +599,13 @@ impl Fluxer {
                 .min_w_0()
                 .bg(rgb(0x050506))
                 .overflow_hidden()
+                .when(!self.viewer.desired.is_empty(), |view| {
+                    view.cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.viewer.toggle_stage(&stage_identity);
+                            cx.notify();
+                        }))
+                })
                 .when_some(frame, |view, frame| {
                     view.child(
                         img(frame.image.clone())
@@ -486,6 +660,7 @@ impl Fluxer {
                                         .bg(theme_color(ACCENT_FILL))
                                         .text_color(theme_color(ACCENT_INK))
                                         .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
                                             this.watch_stream(retry_identity.clone(), false, cx);
                                             this.watch_stream(retry_identity.clone(), true, cx);
                                         })),
@@ -495,14 +670,34 @@ impl Fluxer {
                 })
                 .into_any_element()
         };
-        let strip_streams = streams
-            .iter()
-            .filter(|identity| {
-                self.viewer.layout == StreamLayout::MainStage
-                    || !self.viewer.desired.contains(*identity)
-            })
-            .cloned()
-            .collect::<Vec<_>>();
+        let other_streams = if self.viewer.layout == StreamLayout::MainStage {
+            self.available_streams
+                .union(&self.viewer.desired)
+                .filter(|candidate| candidate.as_str() != identity)
+                .cloned()
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        let show_thumbnail_toggle = !other_streams.is_empty();
+        let show_filmstrip = show_thumbnail_toggle && !self.viewer.filmstrip_collapsed;
+        let toggle_inset = if viewport.width < px(550.) { 24. } else { 8. };
+        let height_fraction = if narrow && chat_visible { 0.26 } else { 0.42 };
+        let max_height = (f32::from(viewport.height) * height_fraction).clamp(120., 300.);
+        let filmstrip_height = self
+            .viewer
+            .filmstrip_height
+            .unwrap_or(if short { 82. } else { 112. })
+            .clamp(MIN_FILMSTRIP_HEIGHT, max_height);
+        let filmstrip = show_filmstrip.then(|| {
+            self.stream_filmstrip(
+                other_streams,
+                filmstrip_height,
+                max_height,
+                toggle_inset,
+                cx,
+            )
+        });
         div()
             .flex_1()
             .min_w_0()
@@ -520,6 +715,9 @@ impl Fluxer {
                     .flex()
                     .items_center()
                     .gap_1()
+                    .when(!navigation_visible, |view| {
+                        view.child(self.navigation_toggle(window, cx))
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -527,16 +725,17 @@ impl Fluxer {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(div().size(px(6.)).rounded_full().bg(theme_color(
-                                if ended { MUTED } else { ThemeColor::Success },
-                            )))
+                            .child(div().size(px(6.)).rounded_full().bg(theme_color(if ended {
+                                MUTED
+                            } else {
+                                ThemeColor::Success
+                            })))
                             .child(
                                 div()
-                                    .flex_1()
                                     .min_w_0()
                                     .text_size(px(13.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .text_ellipsis()
+                                    .truncate()
                                     .child(
                                         if self.viewer.layout == StreamLayout::Tiled
                                             && !self.viewer.desired.is_empty()
@@ -555,10 +754,13 @@ impl Fluxer {
                                         },
                                     ),
                             )
+                            .when(!stack_roster, |view| view.children(header_roster.take()))
                             .when_some(frame, |view, frame| {
                                 view.when(!narrow, |view| {
                                     view.child(
                                         div()
+                                            .ml_auto()
+                                            .flex_shrink_0()
                                             .text_size(px(10.))
                                             .text_color(theme_color(MUTED))
                                             .child(format!("{} × {}", frame.width, frame.height)),
@@ -567,67 +769,37 @@ impl Fluxer {
                             }),
                     )
                     .child(
-                        div()
-                            .id("stream-layout-options")
-                            .p(px(2.))
-                            .rounded_md()
-                            .bg(theme_color(SURFACE))
-                            .flex()
-                            .items_center()
-                            .gap_0()
-                            .child(
-                                quiet_button("stream-layout-tiled", "Tile all")
-                                    .when(self.viewer.layout == StreamLayout::Tiled, |button| {
-                                        button.bg(theme_color(SELECTED)).text_color(theme_color(TEXT))
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.viewer.layout = StreamLayout::Tiled;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                quiet_button("stream-layout-main", "Main stage")
-                                    .when(self.viewer.layout == StreamLayout::MainStage, |button| {
-                                        button.bg(theme_color(SELECTED)).text_color(theme_color(TEXT))
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.viewer.layout = StreamLayout::MainStage;
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(
                         icon_button(
                             "viewer-chat",
                             Icon::Chat,
-                            if self.viewer.chat_open {
+                            if chat_visible {
                                 "Hide chat"
                             } else {
                                 "Show chat"
                             },
                         )
-                        .when(self.viewer.chat_open, |view| view.text_color(theme_color(ACCENT)))
+                        .when(chat_visible, |view| view.bg(theme_color(SELECTED)))
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.viewer.chat_open = !this.viewer.chat_open;
+                            this.viewer.toggle_chat();
                             cx.notify();
                         })),
                     )
                     .child(
                         icon_button(
                             "viewer-expand",
-                            if self.viewer.expanded {
+                            if expanded {
                                 Icon::Minimize
                             } else {
                                 Icon::Expand
                             },
-                            if self.viewer.expanded {
-                                "Restore sidebar"
+                            if expanded {
+                                "Restore panels"
                             } else {
                                 "Expand stream"
                             },
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.viewer.expanded = !this.viewer.expanded;
+                            this.viewer.toggle_expanded();
                             cx.notify();
                         })),
                     )
@@ -654,15 +826,14 @@ impl Fluxer {
                             })),
                     )
                     .child(
-                        icon_button("viewer-minimize", Icon::Minimize, "Minimize window")
-                            .on_click(cx.listener(|_, _, window, _| window.minimize_window())),
-                    )
-                    .child(
                         icon_button("viewer-stop", Icon::Stop, "Stop watching")
                             .text_color(theme_color(ThemeColor::Danger))
                             .on_click(cx.listener(|this, _, _, cx| this.stop_focused_stream(cx))),
                     ),
             )
+            .when_some(header_roster, |view, roster| {
+                view.child(div().px_3().pb_2().flex_shrink_0().child(roster))
+            })
             .child(
                 div()
                     .flex_1()
@@ -675,189 +846,37 @@ impl Fluxer {
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
+                            .relative()
                             .flex()
                             .flex_col()
                             .child(stage)
                             .when(self.camera_strip_visible(), |view| {
                                 view.child(self.camera_strip(cx))
                             })
-                            .when(!strip_streams.is_empty() || !members.is_empty(), |view| {
+                            .children(filmstrip)
+                            .when(show_thumbnail_toggle, |view| {
+                                let (icon, label, bottom) = if show_filmstrip {
+                                    (Icon::CaretDown, "Hide thumbnails", filmstrip_height - 32.)
+                                } else {
+                                    (Icon::CaretUp, "Show thumbnails", 8.)
+                                };
                                 view.child(
-                                    div()
-                                        .id("stream-filmstrip")
-                                        .h(px(
-                                            if self.viewer.layout == StreamLayout::Tiled
-                                                && strip_streams.is_empty()
-                                            {
-                                                72.
-                                            } else if short {
-                                                82.
-                                            } else {
-                                                112.
-                                            },
-                                        ))
-                                        .flex_shrink_0()
-                                        .overflow_x_scroll()
-                                        .flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .px_3()
-                                        .py_2()
+                                    icon_button("viewer-toggle-thumbnails", icon, label)
+                                        .absolute()
+                                        .right(px(toggle_inset))
+                                        .bottom(px(bottom))
                                         .bg(theme_color(PANEL))
-                                        .children(strip_streams.iter().enumerate().map(
-                                            |(index, identity)| {
-                                                let name = self.stream_name(identity);
-                                                let watching =
-                                                    self.viewer.desired.contains(identity);
-                                                let active =
-                                                    self.viewer.focused.as_ref() == Some(identity);
-                                                let identity = identity.clone();
-                                                let click_identity = identity.clone();
-                                                div()
-                                                    .id(("stream-tile", index))
-                                                    .map(|view| {
-                                                        crate::context_actions::trigger(
-                                                            view,
-                                                            crate::context_actions::Target::Stream(
-                                                                identity.clone(),
-                                                            ),
-                                                            cx,
-                                                        )
-                                                    })
-                                                    .w(px(140.))
-                                                    .flex_shrink_0()
-                                                    .rounded_md()
-                                                    .overflow_hidden()
-                                                    .border_2()
-                                                    .border_color(theme_color(if active {
-                                                        ACCENT
-                                                    } else {
-                                                        BORDER
-                                                    }))
-                                                    .cursor_pointer()
-                                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                                        if this
-                                                            .viewer
-                                                            .desired
-                                                            .contains(&click_identity)
-                                                        {
-                                                            this.viewer.focused =
-                                                                Some(click_identity.clone());
-                                                            cx.notify();
-                                                        } else {
-                                                            this.watch_stream(
-                                                                click_identity.clone(),
-                                                                true,
-                                                                cx,
-                                                            );
-                                                        }
-                                                    }))
-                                                    .child(
-                                                        div()
-                                                            .h(px(if short { 38. } else { 62. }))
-                                                            .relative()
-                                                            .bg(rgb(0x14181b))
-                                                            .flex()
-                                                            .items_center()
-                                                            .justify_center()
-                                                            .when_some(
-                                                                self.viewer.frames.get(&identity),
-                                                                |view, frame| {
-                                                                    view.child(
-                                                                        img(frame.image.clone())
-                                                                            .size_full()
-                                                                            .object_fit(
-                                                                                ObjectFit::Contain,
-                                                                            ),
-                                                                    )
-                                                                },
-                                                            )
-                                                            .when(
-                                                                !self
-                                                                    .viewer
-                                                                    .frames
-                                                                    .contains_key(&identity),
-                                                                |view| {
-                                                                    view.child(
-                                                                        muted(if watching {
-                                                                            "Loading…"
-                                                                        } else {
-                                                                            "Watch stream"
-                                                                        })
-                                                                        .text_color(rgb(0xb0b9c1)),
-                                                                    )
-                                                                },
-                                                            ),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .px_2()
-                                                            .py_1()
-                                                            .text_size(px(11.))
-                                                            .text_ellipsis()
-                                                            .child(name),
-                                                    )
-                                            },
-                                        ))
-                                        .children(members.iter().map(
-                                            |(name, user_id, speaking, identity)| {
-                                                let menu_target = self.voice_context_target(
-                                                    self.state.voice.channel_id,
-                                                    *user_id,
-                                                    identity.clone(),
-                                                );
-                                                div()
-                                                    .id(SharedString::from(format!(
-                                                        "filmstrip-person-{}",
-                                                        identity.as_deref().unwrap_or(name)
-                                                    )))
-                                                    .when_some(menu_target, |view, target| {
-                                                        crate::context_actions::trigger(
-                                                            view, target, cx,
-                                                        )
-                                                    })
-                                                    .w(px(72.))
-                                                    .flex_shrink_0()
-                                                    .flex()
-                                                    .flex_col()
-                                                    .items_center()
-                                                    .gap_2()
-                                                    .child(if let Some(user_id) = user_id {
-                                                        self.profile_trigger(div().id(SharedString::from(format!("filmstrip-profile-avatar-{}",identity.as_deref().unwrap_or(name)))).size(px(30.)).child(crate::avatar_images::member_avatar(
-                                                            &self.state,
-                                                            *user_id,
-                                                            voice_guild,
-                                                            name,
-                                                            self.media_endpoint.as_deref(),
-                                                            *speaking,
-                                                            30.,
-                                                        )),self.profile_user(*user_id,name),voice_guild,false,cx).into_any_element()
-                                                    } else {
-                                                        // SDK-only/offline preview names do not establish an
-                                                        // account ID. Retain the neutral initials fallback.
-                                                        voice_avatar(
-                                                            name,
-                                                            Snowflake::default(),
-                                                            *speaking,
-                                                            30.,
-                                                        )
-                                                    })
-                                                    .child(
-                                                        div().id(SharedString::from(format!("filmstrip-profile-name-{}",identity.as_deref().unwrap_or(name))))
-                                                            .max_w_full()
-                                                            .text_center()
-                                                            .text_ellipsis()
-                                                            .text_size(px(10.))
-                                                            .text_color(theme_color(MUTED))
-                                                            .child(name.clone())
-                                                            .when_some(*user_id,|view,id|self.profile_trigger(view,self.profile_user(id,name),voice_guild,false,cx)),
-                                                    )
-                                            },
-                                        )),
+                                        .border_color(theme_color(BORDER))
+                                        .occlude()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.viewer.filmstrip_collapsed =
+                                                !this.viewer.filmstrip_collapsed;
+                                            cx.notify();
+                                        })),
                                 )
                             }),
                     )
-                    .when(self.viewer.chat_open, |view| {
+                    .when(chat_visible, |view| {
                         view.child(
                             div()
                                 .flex()
@@ -868,9 +887,11 @@ impl Fluxer {
                                 .border_color(theme_color(BORDER))
                                 .when(!narrow, |view| view.w(px(340.)).h_full().flex_shrink_0())
                                 .when(narrow, |view| {
-                                    view.w_full()
-                                        .flex_1()
-                                        .min_h(px(if short { 100. } else { 150. }))
+                                    view.w_full().flex_1().min_h(px(if short {
+                                        100.
+                                    } else {
+                                        150.
+                                    }))
                                 })
                                 .child(self.chat(window, cx)),
                         )
@@ -901,7 +922,9 @@ impl Fluxer {
                                 "Mute stream audio"
                             },
                         )
-                        .when(audio.muted, |view| view.text_color(theme_color(ThemeColor::Danger)))
+                        .when(audio.muted, |view| {
+                            view.text_color(theme_color(ThemeColor::Danger))
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.change_stream_audio(
                                 mute_identity.clone(),
@@ -1000,6 +1023,10 @@ impl Fluxer {
     pub(super) fn install_stream_fixture(&mut self, cx: &mut Context<Self>) {
         self.clear_viewer(cx);
         self.state = ClientState::demo();
+        self.participants.insert(
+            "preview-voice-only".into(),
+            ("Sam".into(), ParticipantAudioSettings::default()),
+        );
         let count = if std::env::args().any(|argument| argument == "--demo-stream-many") {
             4
         } else {
