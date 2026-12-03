@@ -282,10 +282,17 @@ fn shape_with_mode(
     window: &mut Window,
 ) -> EmojiLine {
     let projection = Projection::with_tokens_mode(text, runs, tokens, styled);
-    let shaped =
+    let mut shaped =
         window
             .text_system()
             .shape_line(projection.text.clone(), font_size, &projection.runs, None);
+    if styled {
+        size_replacements(
+            &mut shaped,
+            projection.replacements.iter().filter(|item| !item.named),
+            font_size,
+        );
+    }
     EmojiLine { shaped, projection }
 }
 
@@ -328,16 +335,22 @@ fn wrap_with_mode(
     window: &mut Window,
 ) -> Vec<usize> {
     let projection = Projection::with_tokens_mode(text, runs, tokens, styled);
-    if !styled && !projection.replacements.is_empty() {
+    let has_images = projection.replacements.iter().any(|item| !item.named);
+    if has_images || (!styled && !projection.replacements.is_empty()) {
         let Some(width) = width else {
             return vec![];
         };
-        let shaped = window.text_system().shape_line(
-            projection.text.clone(),
-            font_size,
-            &projection.runs,
-            None,
-        );
+        let mut shaped =
+            window
+                .text_system()
+                .layout_line(&projection.text, font_size, &projection.runs, None);
+        if has_images {
+            size_replacements(
+                &mut shaped,
+                projection.replacements.iter().filter(|item| !item.named),
+                font_size,
+            );
+        }
         return projection.atomic_wrap_breaks(width, |index| shaped.x_for_index(index));
     }
     window
@@ -405,7 +418,12 @@ pub(super) fn images(
                 continue;
             };
             let height = width;
-            let origin = point(bounds.left() + x - scroll.x, y + px(1.));
+            let top = if document.is_none() {
+                (line.height - height).max(px(0.)) / 2.
+            } else {
+                px(1.)
+            };
+            let origin = point(bounds.left() + x - scroll.x, y + top);
             if !Bounds::new(origin, size(width, height)).intersects(&bounds) {
                 continue;
             }
@@ -444,37 +462,64 @@ pub(super) fn shape_jumbo_line(
         window
             .text_system()
             .shape_line(projection.text.clone(), font_size, &projection.runs, None);
-    let shifts: Vec<_> = projection
-        .replacements
-        .iter()
-        .map(|replacement| {
-            let width = shaped.x_for_index(replacement.display.end)
-                - shaped.x_for_index(replacement.display.start);
-            (replacement.display.end, emoji_size - width)
-        })
-        .collect();
+    size_replacements(&mut shaped, projection.replacements.iter(), emoji_size);
+    EmojiLine { shaped, projection }
+}
+
+// The placeholder's advance depends on the shaped font and may be much
+// smaller than one em. Keep source indices and shift the following glyphs.
+fn size_replacements<'a>(
+    shaped: &mut Arc<gpui::LineLayout>,
+    replacements: impl Iterator<Item = &'a Replacement>,
+    emoji_size: Pixels,
+) {
+    let mut glyphs = shaped.runs.iter().flat_map(|run| &run.glyphs).peekable();
+    let shifts = replacement_shifts(replacements, emoji_size, |index| {
+        while glyphs.peek().is_some_and(|glyph| glyph.index < index) {
+            glyphs.next();
+        }
+        glyphs.peek().map_or(shaped.width, |glyph| glyph.position.x)
+    });
+    let Some(&(_, total_shift)) = shifts.last() else {
+        return;
+    };
     let mut glyph_runs = shaped.runs.clone();
     for run in &mut glyph_runs {
         for glyph in &mut run.glyphs {
-            for (end, shift) in &shifts {
-                if glyph.index >= *end {
-                    glyph.position.x += *shift;
-                }
+            let preceding = shifts.partition_point(|(end, _)| *end <= glyph.index);
+            if preceding > 0 {
+                glyph.position.x += shifts[preceding - 1].1;
             }
         }
     }
-    let layout = gpui::LineLayout {
+    *shaped = Arc::new(gpui::LineLayout {
         font_size: shaped.font_size,
-        width: shifts
-            .iter()
-            .fold(shaped.width, |width, (_, shift)| width + *shift),
+        width: shaped.width + total_shift,
         ascent: shaped.ascent,
         descent: shaped.descent,
         runs: glyph_runs,
-        len: shaped.len(),
-    };
-    *std::ops::DerefMut::deref_mut(&mut shaped) = Arc::new(layout);
-    EmojiLine { shaped, projection }
+        len: shaped.len,
+    });
+}
+
+fn replacement_shifts<'a>(
+    replacements: impl Iterator<Item = &'a Replacement>,
+    emoji_size: Pixels,
+    mut x_for_index: impl FnMut(usize) -> Pixels,
+) -> Vec<(usize, Pixels)> {
+    let mut total_shift = px(0.);
+    replacements
+        .filter_map(|replacement| {
+            let start = x_for_index(replacement.display.start);
+            let width = x_for_index(replacement.display.end) - start;
+            let shift = emoji_size - width;
+            if shift == px(0.) {
+                return None;
+            }
+            total_shift += shift;
+            Some((replacement.display.end, total_shift))
+        })
+        .collect()
 }
 pub(super) fn wrap_jumbo_breaks(
     text: &str,
@@ -520,6 +565,32 @@ pub(super) fn wrap_jumbo_breaks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn narrow_font_spacers_reserve_a_full_em_and_wrap_on_source_boundaries() {
+        let text = "🙂a👍🏽";
+        let projection = Projection::new(text, &[]);
+        let positions = [(0, px(0.)), (3, px(4.)), (4, px(11.)), (7, px(15.))];
+        let x = |index| positions.iter().find(|(i, _)| *i == index).unwrap().1;
+        let shifts = replacement_shifts(projection.replacements.iter(), px(15.), x);
+        assert_eq!(shifts, vec![(3, px(11.)), (7, px(22.))]);
+        let adjusted = |index| {
+            x(index)
+                + shifts
+                    .iter()
+                    .rev()
+                    .find(|(end, _)| *end <= index)
+                    .map_or(px(0.), |(_, shift)| *shift)
+        };
+        assert_eq!(adjusted(3), px(15.));
+        assert_eq!(adjusted(4), px(22.));
+        assert_eq!(adjusted(7), px(37.));
+        assert_eq!(
+            projection.atomic_wrap_breaks(px(23.), adjusted),
+            vec!["🙂a".len()]
+        );
+    }
+
     #[test]
     fn projection_keeps_graphemes_atomic_and_round_trips_source_boundaries() {
         let text = "a☺️👨‍👩‍👧‍👦👍🏽🇺🇸🫱🏻‍🫲🏼z";
