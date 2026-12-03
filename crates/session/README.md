@@ -50,6 +50,6 @@ those scopes. It never searches production session attributes or another app's
 data:
 
 ```sh
-FLUXER_SESSION_VAULT_TEST=1 cargo test --manifest-path fluxer_native/Cargo.toml \
+FLUXER_SESSION_VAULT_TEST=1 cargo test \
   -p fluxer-session synthetic_vault_roundtrip_is_scoped_and_cleans_up -- --ignored
 ```

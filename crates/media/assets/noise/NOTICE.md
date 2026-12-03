@@ -24,7 +24,7 @@ the Speex and GTCRN Emscripten export names are minified and version-specific.
 
 DFN reuses the existing patched WASM in
 `fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/df_bg.wasm`
-and its MIT/Apache-2.0 licenses and [provenance notice](../../../../../fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/NOTICE.md).
+and its MIT/Apache-2.0 licenses and [provenance notice](../../../../upstream/fluxer/fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/NOTICE.md).
 WASM SHA-256: `c42dcfa05c64ff21d23fe3e3a35e934323e4fd85c303b6a9f8a21bed05f7fb74`.
 
 The build embeds `DeepFilterNet3_onnx.tar.gz` with SHA-256

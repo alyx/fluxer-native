@@ -420,14 +420,14 @@ mod linux {
         use std::sync::LazyLock;
         static COLOR: LazyLock<image::RgbaImage> = LazyLock::new(|| {
             image::load_from_memory(include_bytes!(
-                "../../../../fluxer_desktop/build_resources/icons-stable/48x48.png"
+                "../../../upstream/fluxer/fluxer_desktop/build_resources/icons-stable/48x48.png"
             ))
             .unwrap()
             .into_rgba8()
         });
         static MONO: LazyLock<image::RgbaImage> = LazyLock::new(|| {
             let mut pixels = image::load_from_memory(include_bytes!(
-                "../../../../fluxer_desktop/build_resources/icons-stable/FluxerTrayTemplate@2x.png"
+                "../../../upstream/fluxer/fluxer_desktop/build_resources/icons-stable/FluxerTrayTemplate@2x.png"
             ))
             .unwrap()
             .into_rgba8();

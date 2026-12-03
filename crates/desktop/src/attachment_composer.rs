@@ -677,7 +677,10 @@ impl Fluxer {
             self.state.selected_channel,
         ) {
             let bytes = Arc::new(
-                include_bytes!("../../../../fluxer_app/src/media/images/avatars/0.png").to_vec(),
+                include_bytes!(
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/0.png"
+                )
+                .to_vec(),
             );
             self.command(
                 Command::StageClipboardImage {

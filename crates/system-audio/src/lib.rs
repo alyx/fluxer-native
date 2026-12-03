@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Reuse Fluxer's tested PipeWire routing/capture engine without its Node API.
-//! Source stays shared with the existing desktop client to preserve its loop
-//! prevention and application-isolation behavior during migration.
+//! The capture engine includes the fixes from the original Native branch.
+//! See THIRD_PARTY.md for the source revision.
 #![allow(dead_code)]
 
 #[cfg(target_os = "linux")]
@@ -15,31 +15,31 @@ pub use output::{OutputDevice, SpeakerOutput};
 
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/audio_contract.rs"]
+#[path = "capture/audio_contract.rs"]
 mod audio_contract;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/capture_graph.rs"]
+#[path = "capture/capture_graph.rs"]
 mod capture_graph;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/direct_buffer.rs"]
+#[path = "capture/direct_buffer.rs"]
 mod direct_buffer;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/pipewire/mod.rs"]
+#[path = "capture/pipewire/mod.rs"]
 mod pipewire;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/pipewire_bridge.rs"]
+#[path = "capture/pipewire_bridge.rs"]
 mod pipewire_bridge;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/routing.rs"]
+#[path = "capture/routing.rs"]
 mod routing;
 #[cfg(target_os = "linux")]
 #[rustfmt::skip]
-#[path = "../../../../fluxer_desktop/native/linux-audio-capture/src/self_identity.rs"]
+#[path = "capture/self_identity.rs"]
 mod self_identity;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -12,7 +12,7 @@ PipeWire, WirePlumber with its `policy` profile, `pipewire-pulse`, `pactl`, and
 Python 3 installed.
 
 ```bash
-fluxer_native/scripts/qa/private_audio_smoke.sh /tmp/fluxer-audio-preflight --preflight
+scripts/qa/private_audio_smoke.sh /tmp/fluxer-audio-preflight --preflight
 ```
 
 The full run additionally needs Cargo, `curl`, GNU `timeout`, `pacat`, `pw-dump`
@@ -24,7 +24,7 @@ script checks the local listener and leaves the server lifecycle to its caller.
 ```bash
 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/fluxer-audio-target \
     FLUXER_AUDIO_SMOKE_TIMEOUT=300s \
-    fluxer_native/scripts/qa/private_audio_smoke.sh /tmp/fluxer-audio-smoke
+    scripts/qa/private_audio_smoke.sh /tmp/fluxer-audio-smoke
 ```
 
 Cargo inherits the caller's environment, including `CARGO_TARGET_DIR` and

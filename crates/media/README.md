@@ -88,16 +88,16 @@ retains the legacy best-effort interface for probes.
 Validation:
 
 ```sh
-cargo test --manifest-path fluxer_native/Cargo.toml -p fluxer-media --lib
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-media --example audio_probe
+cargo test -p fluxer-media --lib
+cargo run -p fluxer-media --example audio_probe
 # Explicit local microphone level readings (no network publication):
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-media --example audio_probe -- --meter
-python3 fluxer_native/scripts/test_media_loopback.py --audio-lifecycle
-python3 fluxer_native/scripts/test_microphone_capture.py
-python3 fluxer_native/scripts/test_output_routing.py
-python3 fluxer_native/scripts/test_output_routing.py --media
-python3 fluxer_native/scripts/test_output_routing.py --screen-watch
-python3 fluxer_native/scripts/test_shared_audio_capture.py
+cargo run -p fluxer-media --example audio_probe -- --meter
+python3 scripts/test_media_loopback.py --audio-lifecycle
+python3 scripts/test_microphone_capture.py
+python3 scripts/test_output_routing.py
+python3 scripts/test_output_routing.py --media
+python3 scripts/test_output_routing.py --screen-watch
+python3 scripts/test_shared_audio_capture.py
 ```
 
 Unit tests cover actual SDK track PCM for input gain/PTT, arbitrary callback

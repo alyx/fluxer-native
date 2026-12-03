@@ -8,7 +8,7 @@ Configure a button to run the script using the absolute path to your checkout.
 From the repository root, use this command.
 
 ```sh
-./fluxer_native/scripts/fluxer-call toggle-mute
+./scripts/fluxer-call toggle-mute
 ```
 
 For a dedicated mute button use `mute`; it always requests muted rather than

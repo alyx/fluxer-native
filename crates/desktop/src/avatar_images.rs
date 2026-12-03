@@ -44,20 +44,32 @@ fn default_image(index: usize, neutral: bool) -> Arc<Image> {
     static IMAGES: OnceLock<[[Arc<Image>; 6]; 2]> = OnceLock::new();
     let images = IMAGES.get_or_init(|| {
         let colored: [&[u8]; 6] = [
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/0.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/1.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/2.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/3.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/4.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/5.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/0.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/1.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/2.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/3.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/4.png"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/images/avatars/5.png"),
         ];
         let neutral: [&[u8]; 6] = [
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/0.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/1.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/2.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/3.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/4.png"),
-            include_bytes!("../../../../fluxer_app/src/media/images/avatars/neutral/5.png"),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/0.png"
+            ),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/1.png"
+            ),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/2.png"
+            ),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/3.png"
+            ),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/4.png"
+            ),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/neutral/5.png"
+            ),
         ];
         [
             colored.map(|bytes| Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))),

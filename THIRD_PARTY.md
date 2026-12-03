@@ -8,9 +8,19 @@ is retained in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
 
 Source: https://github.com/zed-industries/zed/tree/main/crates/gpui/examples
 
-Other third-party crates remain dependencies governed by their own declared
-licenses. Existing Fluxer artwork and source retain the licensing described in
-the repository root README and LICENSE.
+Other third-party crates are governed by their own declared licenses.
+
+## Fluxer source and artwork
+
+The [Fluxer submodule](upstream/fluxer) supplies shared code and assets. See its
+[source license](upstream/fluxer/LICENSE), [artwork license](upstream/fluxer/fluxer_static/LICENSE),
+and [third-party notices](upstream/fluxer/fluxer_static/THIRD_PARTY_LICENSES.md).
+Fluxer Native's source is licensed under [AGPL-3.0-or-later](LICENSE).
+
+The [PipeWire capture engine](crates/system-audio/src/capture) and
+[XWayland window lookup](crates/media/src/screen/xwayland.rs) come from the
+[original Native branch at `d293a4ea6`](https://github.com/slobodaapl/fluxer/tree/d293a4ea6968674f45be7185f9fb80e99d70f472).
+They carry the routing and XWayland fixes used by Native's screen sharing.
 
 ## Arborium syntax highlighting (2.18.2)
 

@@ -240,12 +240,14 @@ fn play_sound(kind: MessageSound, volume: f32, output: Option<String>) -> Result
     use std::io::Write;
     let (bytes, suffix): (&[u8], &str) = if kind == MessageSound::SameChannel {
         (
-            include_bytes!("../../../../fluxer_app/src/media/sounds/in-channel-notification.ogg"),
+            include_bytes!(
+                "../../../upstream/fluxer/fluxer_app/src/media/sounds/in-channel-notification.ogg"
+            ),
             ".ogg",
         )
     } else {
         (
-            include_bytes!("../../../../fluxer_app/src/media/sounds/message.mp3"),
+            include_bytes!("../../../upstream/fluxer/fluxer_app/src/media/sounds/message.mp3"),
             ".mp3",
         )
     };

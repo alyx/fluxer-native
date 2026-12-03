@@ -1,6 +1,6 @@
 # Rust / GPUI client migration
 
-Target branch: `yolo/gpui`. The target is complete functional coverage of the existing
+The target is complete functional coverage of the existing
 Fluxer client. The first release gate is community text channels, voice calls,
 screen sharing, and audio management. A working shell or demo does not satisfy
 that gate.
@@ -44,11 +44,11 @@ work; do not replace it with an invented interaction. See
 The native client has an independent Cargo workspace and lockfile. Existing
 backend services, HTTP schemas, gateway protocols, web/mobile clients, and
 deployments remain usable during migration. Server replacement is not needed to
-replace the desktop renderer. Rust services already present in the repository
-remain the reference implementation for their respective server behavior.
+replace the desktop renderer. The Fluxer submodule under `upstream/fluxer` contains
+the reference implementation for server and classic client behavior.
 
 Parallel implementation uses separate Git worktrees. Integrate reviewed commits
-on `yolo/gpui`, resolve cross-crate contracts there, and run the workspace
+on `main`, resolve cross-crate contracts there, and run the workspace
 verification gate from the integration checkout.
 
 ## Release gates

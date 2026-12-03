@@ -6,7 +6,9 @@ import sys
 from pathlib import Path
 
 NATIVE = Path(__file__).resolve().parents[1]
-ROOT = NATIVE.parent
+ROOT = NATIVE / "upstream/fluxer"
+if not (ROOT / "fluxer_app").is_dir():
+    sys.exit("Initialize the Fluxer submodule with git submodule update --init.")
 ledger = json.loads((NATIVE / "parity.json").read_text())
 errors = []
 

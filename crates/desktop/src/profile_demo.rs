@@ -166,7 +166,9 @@ fn delayed_profile_images(fail: bool) -> Option<String> {
                     if banner { "banner" } else { "avatar" }
                 );
                 std::thread::sleep(Duration::from_millis(if banner { 1200 } else { 300 }));
-                let bytes = include_bytes!("../../../../fluxer_app/src/media/images/avatars/1.png");
+                let bytes = include_bytes!(
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/1.png"
+                );
                 let status = if fail && banner {
                     "404 Not Found"
                 } else {

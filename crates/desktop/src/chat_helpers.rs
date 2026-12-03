@@ -221,7 +221,7 @@ fn unicode_index() -> &'static UnicodeIndex {
     static INDEX: OnceLock<UnicodeIndex> = OnceLock::new();
     INDEX.get_or_init(|| {
         let mut data: EmojiData = serde_json::from_str(include_str!(
-            "../../../../fluxer_app/src/media/data/emojis.json"
+            "../../../upstream/fluxer/fluxer_app/src/media/data/emojis.json"
         ))
         .expect("bundled emoji data");
         // UnicodeEmojis.buildEmojiIndex counts in JSON object insertion order.
@@ -783,7 +783,7 @@ mod tests {
     #[test]
     fn sprite_metadata_matches_bundled_png_grid_dimensions_without_decoding_tiles() {
         let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../fluxer_app/src/media/images/emoji-sprites");
+            .join("../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites");
         for (sheet, name) in ["emoji", "1f3fb", "1f3fc", "1f3fd", "1f3fe", "1f3ff"]
             .into_iter()
             .enumerate()

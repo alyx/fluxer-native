@@ -19,7 +19,7 @@ cargo build --manifest-path "$native_root/Cargo.toml" --locked \
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 install -m 755 "$target_dir/debug/fluxer-desktop" "$bundle/Contents/MacOS/fluxer-desktop"
 cp "$native_root/packaging/macos/Info.plist" "$bundle/Contents/Info.plist"
-cp "$native_root/../fluxer_desktop/build_resources/icons-stable/_compiled/AppIcon.icns" \
+cp "$native_root/upstream/fluxer/fluxer_desktop/build_resources/icons-stable/_compiled/AppIcon.icns" \
     "$bundle/Contents/Resources/AppIcon.icns"
 
 codesign --force --sign "${FLUXER_MACOS_SIGN_IDENTITY:--}" "$bundle"

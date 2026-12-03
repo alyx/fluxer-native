@@ -76,23 +76,23 @@ fn fixture_endpoint() -> Option<String> {
             let line = String::from_utf8_lossy(&request[..count]);
             let bytes: Option<&[u8]> = if line.starts_with("GET /icons/1/community.webp?") {
                 Some(include_bytes!(
-                    "../../../../fluxer_app/src/media/images/avatars/0.png"
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/0.png"
                 ))
             } else if line.starts_with("GET /guilds/1/users/101/avatars/member.webp?") {
                 Some(include_bytes!(
-                    "../../../../fluxer_app/src/media/images/avatars/2.png"
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/2.png"
                 ))
             } else if line.starts_with("GET /avatars/101/global.webp?") {
                 Some(include_bytes!(
-                    "../../../../fluxer_app/src/media/images/avatars/1.png"
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/1.png"
                 ))
             } else if line.starts_with("GET /avatars/102/sam.webp?") {
                 Some(include_bytes!(
-                    "../../../../fluxer_app/src/media/images/avatars/3.png"
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/3.png"
                 ))
             } else if line.starts_with("GET /avatars/100/self.webp?") {
                 Some(include_bytes!(
-                    "../../../../fluxer_app/src/media/images/avatars/4.png"
+                    "../../../upstream/fluxer/fluxer_app/src/media/images/avatars/4.png"
                 ))
             } else {
                 None

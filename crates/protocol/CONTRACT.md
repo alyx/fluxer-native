@@ -1,8 +1,8 @@
 # Desktop transport compatibility
 
 The existing desktop client and checked-in server are the protocol authority.
-Source references below are relative to the repository root. These are scoped
-contract checks, not a claim that the whole native client has feature parity.
+Fluxer source references below are relative to the `upstream/fluxer` submodule.
+Each check covers the contract for the flow listed.
 
 | Flow | Existing implementation | Native evidence |
 |---|---|---|

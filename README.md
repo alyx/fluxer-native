@@ -1,6 +1,6 @@
-# Fluxer native client
+# Fluxer Native
 
-Rust and GPUI desktop client under development on `yolo/gpui`.
+Rust and GPUI desktop client for Fluxer.
 The MVP target is community text chat, voice calls, screen sharing, and audio
 management. Complete feature parity remains the migration goal. See
 [PLAN.md](PLAN.md), the [coverage ledger](parity.json), and [STATUS.md](STATUS.md)
@@ -8,24 +8,32 @@ for acceptance criteria and current gaps.
 
 ## Build and run
 
-Run from a full checkout of this repository. The native client is an independent
-Cargo workspace; its lockfile does not change the server workspace's resolution.
+Clone with the pinned [Fluxer submodule](upstream/fluxer), which supplies shared
+Rust dependencies, artwork, and the source reference for parity checks.
 
 ```sh
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo
+git clone --recurse-submodules git@github.com:alyx/fluxer-native.git
+cd fluxer-native
+```
+
+In an existing checkout, run `git submodule update --init --recursive` after
+pulling changes that update the pin. Run the build from the Native repository root.
+
+```sh
+cargo run -p fluxer-desktop
+cargo run -p fluxer-desktop -- --demo
 # Offline animated GIFs (append --demo-gifs-overflow for scrolling checks):
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-gifs
+cargo run -p fluxer-desktop -- --demo-gifs
 # Offline image attachments, embeds and forwarded images:
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-images
+cargo run -p fluxer-desktop -- --demo-images
 # Offline reaction picker (synthetic messages, no saved account):
-FLUXER_EMOJI_PERF=1 cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-emoji
+FLUXER_EMOJI_PERF=1 cargo run -p fluxer-desktop -- --demo-emoji
 # Offline landscape/portrait screen viewer, synthetic participants, no capture:
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-stream
+cargo run -p fluxer-desktop -- --demo-stream
 # Four simultaneous synthetic streams:
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-stream --demo-stream-many
+cargo run -p fluxer-desktop -- --demo-stream --demo-stream-many
 # Same offline streams with one selected on the main stage:
-cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-stream --demo-stream-main
+cargo run -p fluxer-desktop -- --demo-stream --demo-stream-main
 ```
 
 Normal launch restores the saved account through Secret Service on Linux and
@@ -37,7 +45,7 @@ local fixtures and does not restore or overwrite a saved account. The Windows
 credential backend and the account switcher remain migration work.
 
 Keep Cargo build output on disk rather than a RAM-backed `/tmp`. Cargo's default
-`fluxer_native/target` location already does this; custom `CARGO_TARGET_DIR`
+`target` location already does this; custom `CARGO_TARGET_DIR`
 settings should also point to a disk-backed directory.
 
 Linux needs a working X11 or Wayland session, Vulkan-capable GPU/driver,
@@ -59,13 +67,13 @@ Xcode Metal Toolchain. If the Metal component is missing, install it with
 From the repository root, build and launch the development app:
 
 ```sh
-app="$(fluxer_native/scripts/build_macos_app.sh)"
+app="$(scripts/build_macos_app.sh)"
 open "$app"
 open -n "$app" --args --demo
 ```
 
 The script builds an ad-hoc-signed app with its own bundle identifier and
-microphone and camera usage descriptions. It writes to `fluxer_native/target/macos` by
+microphone and camera usage descriptions. It writes to `target/macos` by
 default, or the `macos` subdirectory of `CARGO_TARGET_DIR`. Use
 `FLUXER_MACOS_SIGN_IDENTITY` to select a local signing identity. macOS prompts
 for microphone or camera access when you start the corresponding capture.
@@ -118,7 +126,7 @@ explicitly and follows the normal external-link warning policy.
 Install Native's launcher and taskbar icon for the current user after building:
 
 ```sh
-python3 fluxer_native/scripts/install_desktop_entry.py
+python3 scripts/install_desktop_entry.py
 ```
 
 The installer points at `target/debug/fluxer-desktop` by default; `--binary` selects
@@ -173,7 +181,7 @@ to put it on the main stage. Switching layouts keeps existing subscriptions.
 ## Validation
 
 ```sh
-fluxer_native/scripts/verify.sh
+scripts/verify.sh
 ```
 
 This audits source feature inventory, formatting, strict Clippy, and workspace
@@ -184,7 +192,7 @@ To test actual encoded media transport, start a disposable local LiveKit dev
 server bound to loopback, then run:
 
 ```sh
-python3 fluxer_native/scripts/test_media_loopback.py
+python3 scripts/test_media_loopback.py
 ```
 
 The script creates short-lived tokens for a unique test room and exchanges
@@ -202,7 +210,7 @@ With that local server running, Linux can also test the complete physical-input
 API through DSP/controls, publication and remote PCM decoding:
 
 ```sh
-python3 fluxer_native/scripts/test_microphone_capture.py
+python3 scripts/test_microphone_capture.py
 ```
 
 This creates an isolated virtual microphone fed by a generated tone, checks the
@@ -213,7 +221,7 @@ The Rust test refuses default/hardware input IDs and non-loopback servers.
 To verify actual shared-audio capture, with the disposable server running:
 
 ```sh
-python3 fluxer_native/scripts/test_shared_audio_capture.py
+python3 scripts/test_shared_audio_capture.py
 ```
 
 This uses generated tones in runner-owned virtual sinks and a selected synthetic
@@ -226,7 +234,7 @@ The offline animated viewer exercises the actual GPUI image upload/render path
 with synthetic 1920×1080 BGRA frames at 30 FPS:
 
 ```sh
-FLUXER_VIDEO_PERF=1 FLUXER_VIDEO_PERF_STOP_MS=20000 cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-stream-animated
+FLUXER_VIDEO_PERF=1 FLUXER_VIDEO_PERF_STOP_MS=20000 cargo run -p fluxer-desktop -- --demo-stream-animated
 ```
 
 Focus the fixture window. It prints frame acceptance/render rates, maximum poll
@@ -243,7 +251,7 @@ On Linux, with the disposable local server running, validate actual encoded
 transport using an isolated PipeWire sink:
 
 ```sh
-python3 fluxer_native/scripts/test_output_routing.py --screen-watch
+python3 scripts/test_output_routing.py --screen-watch
 ```
 
 Both plain and encrypted full-HD calls use the production publication policy,
@@ -253,8 +261,8 @@ freshness, and exercise stop/rewatch without hardware capture or personal media.
 ## Compatibility notes
 
 The client retains existing Fluxer HTTP, gateway, and LiveKit services. Native
-system audio shares source with `fluxer_desktop/native/linux-audio-capture`,
-avoiding a separate, divergent feedback-routing implementation. The GPUI
+system audio uses the [PipeWire engine carried over from Fluxer](THIRD_PARTY.md#fluxer-source-and-artwork)
+with the Native branch's capture fixes. The GPUI
 0.2.2 dependency graph includes an obsolete xattr dependency; `compat/xattr`
 forwards that API to maintained xattr to support current Linux libc.
 The pinned LiveKit Rust dependency also has a workspace-local
@@ -273,7 +281,7 @@ reactions share Fluxer's emoji artwork. Pin announcements link to their original
 message and the channel's pins instead of displaying a reply preview.
 
 
-`cargo run --manifest-path fluxer_native/Cargo.toml -p fluxer-desktop -- --demo-outbox`
+`cargo run -p fluxer-desktop -- --demo-outbox`
 opens persistent local-only sending, uploading and failed-message examples for
 layout review. These rows do not perform uploads or send account messages.
 

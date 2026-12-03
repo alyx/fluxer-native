@@ -8,7 +8,8 @@ import {spawnSync} from 'node:child_process';
 import {stripTypeScriptTypes,createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const nativeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.join(nativeRoot, 'upstream/fluxer');
 const sourcePath = 'fluxer_app/src/features/search/utils/SearchQueryParser.ts';
 const parser = stripTypeScriptTypes(fs.readFileSync(path.join(root, sourcePath), 'utf8'))
   .replace(/^import[\s\S]*?;\n/gm, '').replace(/^export /gm, '');
@@ -71,7 +72,7 @@ for (const unique of [false,true]) for (const query of queries) {
   const params=context.parseFixture(query,hints,{guildId:'10'});
   fixtures.push({query,unique,params});
 }
-const out=path.join(root,'fluxer_native/crates/core/tests/fixtures/search_query.json');
+const out=path.join(nativeRoot,'crates/core/tests/fixtures/search_query.json');
 fs.mkdirSync(path.dirname(out),{recursive:true});
 fs.writeFileSync(out,JSON.stringify({source:sourcePath,fixtures},null,2)+'\n');
 console.log(`Wrote ${fixtures.length} source-executed query fixtures.`);
@@ -142,7 +143,7 @@ if (process.argv.includes('--dates')) {
       legacyFallbackResiduals.push({zone,query,source_params:context.parseFixture(query,{},{}),note:'Documented residual; not counted as an asserted native golden.'});
     }
   }
-  const dateOut=path.join(root,'fluxer_native/crates/core/tests/fixtures/search_query_dates.json');
+  const dateOut=path.join(nativeRoot,'crates/core/tests/fixtures/search_query_dates.json');
   fs.writeFileSync(dateOut,JSON.stringify({source:sourcePath,luxon_version:VERSION,fixtures:dateFixtures,legacy_fallback_residuals:legacyFallbackResiduals},null,2)+'\n');
   console.log(`Wrote ${dateFixtures.length} source-executed date fixtures.`);
 }
@@ -177,7 +178,7 @@ if (process.argv.includes('--week-locales')) {
     if(child.status!==0)throw new Error(child.stderr);
     return {environment,...JSON.parse(child.stdout)};
   });
-  const out=path.join(root,'fluxer_native/crates/core/tests/fixtures/search_query_week.json');
+  const out=path.join(nativeRoot,'crates/core/tests/fixtures/search_query_week.json');
   fs.writeFileSync(out,JSON.stringify({source:'Intl.Locale week info used by Luxon localeWeekStart',locale_source:localeFile,territories,languages,territory_defaults:territoryDefaults,fixtures,host_fixtures:hostFixtures},null,2)+'\n');
   console.log(`Wrote ${fixtures.length} locale and ${hostFixtures.length} host-locale fixtures.`);
 }

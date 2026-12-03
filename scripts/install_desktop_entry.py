@@ -28,7 +28,7 @@ def install(binary: Path, data: Path, native_root: Path) -> Path:
     temporary = launcher.with_suffix('.desktop.tmp')
     temporary.write_text(contents)
     os.replace(temporary, launcher)
-    source = native_root.parent / 'fluxer_desktop/build_resources/icons-stable'
+    source = native_root / 'upstream/fluxer/fluxer_desktop/build_resources/icons-stable'
     for size in [16, 24, 32, 48, 64, 128, 256, 512]:
         directory = data / f'icons/hicolor/{size}x{size}/apps'
         directory.mkdir(parents=True, exist_ok=True)

@@ -203,40 +203,40 @@ fn crop_bgra(sheet: &image::RgbaImage, sprite: EmojiSprite, cell: u32) -> Option
 fn sheet_bytes(sheet: u8, high_dpi: bool) -> Option<&'static [u8]> {
     Some(match (sheet, high_dpi) {
         (0, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-emoji@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-emoji@2x.png"
         ),
         (1, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fb@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fb@2x.png"
         ),
         (2, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fc@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fc@2x.png"
         ),
         (3, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fd@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fd@2x.png"
         ),
         (4, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fe@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fe@2x.png"
         ),
         (5, true) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3ff@2x.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3ff@2x.png"
         ),
         (0, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-emoji.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-emoji.png"
         ),
         (1, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fb.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fb.png"
         ),
         (2, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fc.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fc.png"
         ),
         (3, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fd.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fd.png"
         ),
         (4, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fe.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3fe.png"
         ),
         (5, false) => include_bytes!(
-            "../../../../fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3ff.png"
+            "../../../upstream/fluxer/fluxer_app/src/media/images/emoji-sprites/spritesheet-1f3ff.png"
         ),
         _ => return None,
     })

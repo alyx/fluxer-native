@@ -13,7 +13,7 @@ const ATTENUATION_DB: f32 = 30.;
 const INPUT_GAIN: f32 = 10.;
 const OUTPUT_GAIN: f32 = 0.1;
 const WASM: &[u8] = include_bytes!(
-    "../../../../../fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/df_bg.wasm"
+    "../../../../upstream/fluxer/fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/df_bg.wasm"
 );
 const MODEL: &[u8] = include_bytes!(env!("FLUXER_DEEP_FILTER_MODEL_PATH"));
 

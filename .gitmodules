@@ -1,0 +1,3 @@
+[submodule "upstream/fluxer"]
+	path = upstream/fluxer
+	url = https://github.com/slobodaapl/fluxer.git

@@ -124,7 +124,7 @@ impl fmt::Debug for GatewayEvent {
 
 // Use the same CCtx/DCtx implementation as the Electron renderer's WASM
 // codec. In particular each message flushes, rather than finishing, its frame.
-#[path = "../../../../fluxer_app/rust/libfluxcore/src/zstd_stream.rs"]
+#[path = "../../../upstream/fluxer/fluxer_app/rust/libfluxcore/src/zstd_stream.rs"]
 mod zstd_stream;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(20);

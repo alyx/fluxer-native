@@ -76,7 +76,7 @@ fn deep_filter_model() {
     const SIZE: u64 = 7_983_136;
     const URL: &str = "https://raw.githubusercontent.com/Rikorose/DeepFilterNet/main/models/DeepFilterNet3_onnx.tar.gz";
     let source = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
-        .join("../../../fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/DeepFilterNet3_onnx.tar.gz");
+        .join("../../upstream/fluxer/fluxer_app/src/features/voice/utils/noise_suppression/deepfilternet3/DeepFilterNet3_onnx.tar.gz");
     println!("cargo:rerun-if-changed={}", source.display());
     println!("cargo:rerun-if-env-changed=FLUXER_DEEP_FILTER_MODEL");
     let override_path = std::env::var_os("FLUXER_DEEP_FILTER_MODEL").map(PathBuf::from);

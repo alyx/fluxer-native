@@ -9,4 +9,4 @@ thiserror.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pipewire = { version = "0.10.1", features = ["v0_3_49"] }
-fluxer_rt_thread = { path = "../../../fluxer_desktop/native/rt-thread" }
+fluxer_rt_thread = { path = "../../upstream/fluxer/fluxer_desktop/native/rt-thread" }

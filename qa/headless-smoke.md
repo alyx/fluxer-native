@@ -6,9 +6,9 @@ Use a new artifact directory for each run. The driver requires Linux, Bash,
 `dbus-run-session`, `grim`, `wtype`, `rg`, and Python 3.
 
 ```sh
-fluxer_native/scripts/qa/headless_smoke.sh \
+scripts/qa/headless_smoke.sh \
   /path/to/umbriel /path/to/fluxer-desktop \
-  fluxer_native/target/qa/forum forum
+  target/qa/forum forum
 ```
 
 The driver starts a headless compositor and a separate D-Bus session without

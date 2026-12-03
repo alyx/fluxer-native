@@ -7,7 +7,7 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_hdr_async, tungstenite::Message as WireMessage};
 
-#[path = "../../../../fluxer_app/rust/libfluxcore/src/zstd_stream.rs"]
+#[path = "../../../upstream/fluxer/fluxer_app/rust/libfluxcore/src/zstd_stream.rs"]
 mod wire_compression;
 use wire_compression::{ZstdStreamDecoder, ZstdStreamEncoder};
 

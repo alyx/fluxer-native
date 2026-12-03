@@ -305,7 +305,7 @@ pub(crate) fn start(
                                 && !app_id.eq_ignore_ascii_case("app.fluxer.Native")
                                 && let Ok(mut target) = capture_audio_source.lock()
                             {
-                                let pid = x11::resolve_xwayland_window_pid(app_id, title);
+                                let pid = xwayland::resolve_xwayland_window_pid(app_id, title);
                                 *target = match pid {
                                     Some(pid) if pid == std::process::id() => None,
                                     Some(pid) => Some(SharedAudioSelection::WindowProcess { pid }),
@@ -387,8 +387,11 @@ pub(crate) fn start(
 
 #[cfg(target_os = "linux")]
 #[allow(dead_code)]
-#[path = "../../../../fluxer_desktop/native/linux-portals/src/x11.rs"]
+#[path = "../../../upstream/fluxer/fluxer_desktop/native/linux-portals/src/x11.rs"]
 mod x11;
+
+#[cfg(target_os = "linux")]
+mod xwayland;
 
 pub(crate) fn fit_dimensions(w: u32, h: u32, max_w: u32, max_h: u32) -> (u32, u32) {
     let scale = (max_w as f64 / w as f64)
