@@ -213,14 +213,27 @@ impl Fluxer {
             }))
     }
 
-    pub(super) fn sidebar_communities(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn sidebar_communities(
+        &self,
+        mut channel_rows: Vec<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let dedicated = self.interface.dedicated_navigation();
-        let rows = self.ordered_communities().into_iter().filter_map(|guild| {
+        let guilds = self
+            .ordered_communities()
+            .into_iter()
+            .filter(|guild| !dedicated || self.selected_guild == Some(guild.id));
+        let mut list = div()
+            .id("sidebar-communities")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.community_scroll)
+            .flex()
+            .flex_col();
+        for (index, guild) in guilds.enumerate() {
             let id = guild.id;
             let active = self.selected_guild == Some(id);
-            if dedicated && !active {
-                return None;
-            }
             let expanded = active && self.collapsed_community != Some(id);
             let label = format!("{}  {}", if expanded { "▾" } else { "▸" }, guild.name);
             let row = sidebar_button(("sidebar-guild", id.0), label)
@@ -235,6 +248,7 @@ impl Fluxer {
                         this.collapsed_community = None;
                         this.command(Command::SelectGuild { guild_id: id }, cx);
                     }
+                    this.community_scroll.scroll_to_item(index);
                     cx.notify();
                 }));
             let row = if dedicated {
@@ -242,7 +256,7 @@ impl Fluxer {
             } else {
                 self.draggable_community(row, guild, &self.community_scroll, cx)
             };
-            Some(
+            list = list.child(
                 div()
                     .flex()
                     .items_center()
@@ -270,16 +284,11 @@ impl Fluxer {
                             )),
                         )
                     }),
-            )
-        });
-        div()
-            .id("sidebar-communities")
-            .flex_shrink_0()
-            .max_h(px(168.))
-            .overflow_y_scroll()
-            .track_scroll(&self.community_scroll)
-            .flex()
-            .flex_col()
-            .children(rows)
+            );
+            if expanded {
+                list = list.children(std::mem::take(&mut channel_rows));
+            }
+        }
+        list
     }
 }

@@ -514,6 +514,16 @@ impl Fluxer {
         cx: &mut Context<Self>,
     ) {
         self.selected_guild = Some(id);
+        self.collapsed_community = None;
+        if self.interface.dedicated_navigation() {
+            self.community_scroll.scroll_to_item(0);
+        } else if let Some(index) = self
+            .ordered_communities()
+            .iter()
+            .position(|guild| guild.id == id)
+        {
+            self.community_scroll.scroll_to_item(index);
+        }
         self.command(Command::SelectGuild { guild_id: id }, cx);
         if let Some(channel) = first_channel {
             self.select(channel, cx);

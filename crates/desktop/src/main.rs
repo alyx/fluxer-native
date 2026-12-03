@@ -3162,19 +3162,7 @@ impl Fluxer {
                             }
                             cx.notify();
                         })))
-                    .child(self.sidebar_communities(cx))
-                    .when_some(
-                        self.selected_guild
-                            .and_then(|id| self.state.guilds.get(&id))
-                            .filter(|_| !channels.is_empty() && !self.interface.dedicated_navigation()),
-                        |view, guild| view.child(
-                            div().mt_2().border_t_1().border_color(rgb(BORDER)).px_2().pt_2()
-                                .text_size(px(12.)).text_color(rgb(MUTED)).text_ellipsis()
-                                .child(guild.name.clone())
-                        ),
-                    )
-                    .child(div().id("channels").flex_1().min_h_0().overflow_y_scroll()
-                        .flex().flex_col().children(channels.into_iter().map(|channel| {
+                    .child(self.sidebar_communities(channels.into_iter().map(|channel| {
                         let id = channel.id;
                         let voice = channel.kind.is_voice();
                         if channel.kind == ChannelType::Category {
@@ -3183,6 +3171,7 @@ impl Fluxer {
                                 ("category", id.0),
                                 format!("{}  {}", if expanded { "▾" } else { "▸" }, channel.name.to_uppercase()),
                             )
+                                .flex_shrink_0()
                                 .mt_2()
                                 .ml_2()
                                 .text_size(px(12.))
@@ -3219,6 +3208,7 @@ impl Fluxer {
                             0
                         };
                         div()
+                            .flex_shrink_0()
                             .flex()
                             .flex_col()
                             .gap_1()
@@ -3388,7 +3378,7 @@ impl Fluxer {
                                 ))
                             })
                             .into_any_element()
-                    })))
+                    }).collect(), cx))
             )
             .child(self.voice_bar(cx))
             .into_any_element()
