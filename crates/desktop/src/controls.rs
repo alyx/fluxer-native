@@ -18,6 +18,7 @@ pub(super) enum Icon {
     Jump,
     Search,
     Attachment,
+    Sticker,
     File,
     Eye,
     EyeOff,
@@ -64,6 +65,7 @@ impl Icon {
             Self::Jump => "icons/Jump.svg",
             Self::Search => "icons/Search.svg",
             Self::Attachment => "icons/Attachment.svg",
+            Self::Sticker => "icons/Sticker.svg",
             Self::File => "icons/File.svg",
             Self::Eye => "icons/Eye.svg",
             Self::EyeOff => "icons/EyeOff.svg",
@@ -147,6 +149,10 @@ const ASSETS: &[(&str, &[u8])] = &[
     (
         "icons/Attachment.svg",
         include_bytes!("../assets/icons/Attachment.svg"),
+    ),
+    (
+        "icons/Sticker.svg",
+        include_bytes!("../assets/icons/Sticker.svg"),
     ),
     ("icons/File.svg", include_bytes!("../assets/icons/File.svg")),
     ("icons/Eye.svg", include_bytes!("../assets/icons/Eye.svg")),

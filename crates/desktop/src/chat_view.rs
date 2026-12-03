@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use super::*;
-use crate::controls::{Icon, icon, icon_button, quiet_button};
+use crate::controls::{Icon, composer_popover, icon, icon_button, quiet_button};
 use crate::message_grouping::{
     COZY_AVATAR_SIZE, COZY_GUTTER, COZY_LINE_HEIGHT, COZY_SPACING_Y, message_layouts,
 };
@@ -82,7 +82,46 @@ impl Fluxer {
             .into_any_element()
     }
 
-    fn sticker_picker(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn composer_sticker_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let bounds = self.sticker_button_bounds.clone();
+        icon_button("composer-sticker", Icon::Sticker, "Stickers")
+            .relative()
+            .when(self.sticker_picker_open, |button| {
+                button.bg(rgb(SELECTED)).text_color(rgb(TEXT))
+            })
+            .child(
+                canvas(move |rect, _, _| bounds.set(rect), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                if this.dismiss_sticker_picker(window, cx) {
+                    return;
+                }
+                this.gif_picker.reset();
+                this.emoji_target = None;
+                this.forwarding = None;
+                this.sticker_picker_open = true;
+                this.sticker_picker_focus.focus(window);
+                cx.notify();
+            }))
+    }
+
+    pub(super) fn dismiss_sticker_picker(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.sticker_picker_open {
+            return false;
+        }
+        self.sticker_picker_open = false;
+        self.composer.focus_handle(cx).focus(window);
+        cx.notify();
+        true
+    }
+
+    fn sticker_picker_popover(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let channel_id = self.state.selected_channel;
         let stickers = self
             .state
@@ -110,15 +149,24 @@ impl Fluxer {
                     id
                 );
                 Some(
-                    quiet_button(("sticker-choice", id.0), name)
+                    quiet_button(("sticker-choice", id.0), name.clone())
+                        .w(px(88.))
+                        .flex_shrink_0()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap_1()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .tooltip(controls::tooltip(name))
                         .child(
                             img(SharedString::from(url))
                                 .w(px(64.))
                                 .h(px(64.))
                                 .object_fit(ObjectFit::Contain),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sticker_picker_open = false;
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.dismiss_sticker_picker(window, cx);
                             this.command(
                                 Command::SendSticker {
                                     channel_id,
@@ -126,24 +174,73 @@ impl Fluxer {
                                 },
                                 cx,
                             );
-                            cx.notify();
                         })),
                 )
             })
             .collect();
         let empty = choices.is_empty();
-        div()
-            .id("sticker-picker")
-            .p_2()
-            .bg(rgb(PANEL))
-            .max_h(px(240.))
-            .overflow_y_scroll()
+        let popup = div()
+            .id("sticker-popover")
+            .occlude()
             .flex()
-            .flex_wrap()
-            .gap_2()
-            .when(empty, |view| view.child("No community stickers available"))
-            .children(choices)
-            .into_any_element()
+            .flex_col()
+            .overflow_hidden()
+            .rounded_lg()
+            .border_1()
+            .border_color(rgb(BORDER))
+            .bg(rgb(PANEL))
+            .shadow_lg()
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && this.dismiss_sticker_picker(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                if !this.sticker_button_bounds.get().contains(&event.position) {
+                    this.dismiss_sticker_picker(window, cx);
+                }
+            }))
+            .child(
+                div()
+                    .h(px(36.))
+                    .flex_shrink_0()
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Stickers"))
+                    .child(
+                        icon_button("close-stickers", Icon::Close, "Close sticker picker")
+                            .track_focus(&self.sticker_picker_focus)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.dismiss_sticker_picker(window, cx);
+                            })),
+                    ),
+            )
+            .map(|view| {
+                if empty {
+                    view.child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_color(rgb(MUTED))
+                            .child("No community stickers available"),
+                    )
+                } else {
+                    view.child(
+                        div()
+                            .id("sticker-choices")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .p_2()
+                            .child(div().flex().flex_wrap().gap_2().children(choices)),
+                    )
+                }
+            });
+        composer_popover(popup, size(px(320.), px(if empty { 112. } else { 276. })))
     }
 
     fn timeline_document(&mut self, message: &Message) -> Arc<message_markup::MessageDocument> {
@@ -1524,9 +1621,6 @@ impl Fluxer {
                                 )),
                         )
                     })
-                    .when(self.sticker_picker_open, |view| {
-                        view.child(self.sticker_picker(cx))
-                    })
                     .child(
                         div()
                             .relative()
@@ -1540,20 +1634,11 @@ impl Fluxer {
                             .border_1()
                             .border_color(rgb(BORDER))
                             .child(self.attachment_button(cx))
-                            .child(quiet_button("composer-sticker", "Stickers").on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.sticker_picker_open = !this.sticker_picker_open;
-                                    if this.sticker_picker_open {
-                                        this.gif_picker.reset();
-                                        this.emoji_target = None;
-                                    }
-                                    cx.notify();
-                                }),
-                            ))
                             .child(div().flex_1().min_w_0().child(self.composer.clone()))
                             .when(self.gif_picker_available(), |view| {
                                 view.child(self.gif_picker_button(cx))
                             })
+                            .child(self.composer_sticker_button(cx))
                             .child(self.composer_emoji_button(cx))
                             .child(
                                 icon_button(
@@ -1578,6 +1663,9 @@ impl Fluxer {
                             )
                             .when(self.gif_picker_visible(), |view| {
                                 view.child(self.gif_picker_popover(cx))
+                            })
+                            .when(self.sticker_picker_open, |view| {
+                                view.child(self.sticker_picker_popover(cx))
                             })
                             .when(self.emoji_target == Some(EmojiTarget::Composer), |view| {
                                 view.child(self.emoji_panel(window, cx))

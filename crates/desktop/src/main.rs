@@ -126,7 +126,9 @@ use message_content::MessageContent;
 use message_links::MessageLinks;
 use search_browser::{BrowserTab, SearchUi};
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet},
+    rc::Rc,
     sync::Arc,
     time::Duration,
 };
@@ -493,6 +495,8 @@ struct Fluxer {
     outbox: outbox_view::OutboxUi,
     attachments: AttachmentUi,
     sticker_picker_open: bool,
+    sticker_button_bounds: Rc<Cell<Bounds<Pixels>>>,
+    sticker_picker_focus: FocusHandle,
     emoji_target: Option<EmojiTarget>,
     emoji_search: Entity<TextInput>,
     emoji_category: String,
@@ -696,6 +700,8 @@ impl Fluxer {
             managing_thread: None,
             attachments: AttachmentUi::new(),
             sticker_picker_open: false,
+            sticker_button_bounds: Rc::default(),
+            sticker_picker_focus: cx.focus_handle(),
             emoji_target: None,
             emoji_search: cx.new(|cx| {
                 let mut input = TextInput::new("Search emoji…", cx);
@@ -3856,7 +3862,10 @@ impl Render for Fluxer {
                     this.dismiss_pin_confirmation(window,cx);cx.stop_propagation();return;
                 }
 
-                if event.keystroke.key == "escape" && this.sticker_picker_open { this.sticker_picker_open = false; cx.notify(); cx.stop_propagation(); return; }
+                if event.keystroke.key == "escape" && this.dismiss_sticker_picker(window, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if event.keystroke.key == "escape" && this.dismiss_gif_picker(window, cx) {
                     cx.stop_propagation();
                     return;
